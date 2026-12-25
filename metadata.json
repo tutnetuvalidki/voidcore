@@ -1,0 +1,6 @@
+{
+  "name": "VOIDCORE",
+  "description": "International software marketplace, source code exchange, and developer community. Beyond Code. Beyond Limits.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

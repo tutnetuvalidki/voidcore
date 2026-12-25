@@ -1,0 +1,1425 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
+    function isRootOwner() {
+      return isVerified() && request.auth.token.email == 'raulsurmanidze2008@gmail.com';
+    }
+    function hasAdminDoc() {
+      return isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function adminData() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
+    function hasFullAdmin() {
+      return isRootOwner() || (hasAdminDoc() && (!('scopes' in adminData()) || 'full' in adminData().scopes));
+    }
+    function hasScope(scope) {
+      return hasFullAdmin() || (hasAdminDoc() && ('scopes' in adminData()) && scope in adminData().scopes);
+    }
+    function isAdmin() {
+      return hasFullAdmin();
+    }
+    function isSalesAdmin() { return hasScope('sales'); }
+    function isServicesAdmin() { return hasScope('services'); }
+    function isChatAdmin() { return hasScope('chat'); }
+    function isAnyAdmin() {
+      return hasFullAdmin() || (hasAdminDoc() && ('scopes' in adminData()) && adminData().scopes.size() > 0);
+    }
+    function isNotBanned() {
+      return !exists(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.isBanned != true;
+    }
+    function isSafeUrl(u) {
+      return u is string && u.size() <= 500 && (
+        u == '' ||
+        u.matches('^https://.*') ||
+        u.matches('^/src/assets/.*')
+      );
+    }
+
+    function isValidAdminMarker(d) {
+      return d.keys().hasAll(['uid', 'grantedBy', 'createdAt']) &&
+        d.keys().hasOnly(['uid', 'grantedBy', 'scopes', 'createdAt', 'updatedAt']) &&
+        isValidId(d.uid) &&
+        d.grantedBy is string && d.grantedBy.size() <= 128 &&
+        (!('scopes' in d) || (d.scopes is list && d.scopes.size() >= 1 && d.scopes.size() <= 4 && d.scopes.hasOnly(['sales', 'services', 'chat', 'full']))) &&
+        d.createdAt is timestamp &&
+        (!('updatedAt' in d) || d.updatedAt is timestamp);
+    }
+
+    function isValidModerationWarning(d) {
+      return d.keys().hasAll(['targetUid', 'targetName', 'scope', 'reason', 'contentType', 'contentId', 'contentExcerpt', 'contentDeleted', 'strikeNumber', 'triggeredBan', 'issuedBy', 'issuedByEmail', 'createdAt']) &&
+        d.keys().hasOnly(['targetUid', 'targetName', 'scope', 'reason', 'contentType', 'contentId', 'contentExcerpt', 'contentDeleted', 'strikeNumber', 'triggeredBan', 'issuedBy', 'issuedByEmail', 'createdAt']) &&
+        isValidId(d.targetUid) &&
+        d.targetName is string && d.targetName.size() >= 1 && d.targetName.size() <= 64 &&
+        d.scope in ['sales', 'services', 'chat'] &&
+        d.reason is string && d.reason.size() >= 3 && d.reason.size() <= 300 &&
+        d.contentType in ['software', 'service', 'chat_message'] &&
+        d.contentId is string && d.contentId.size() >= 1 && d.contentId.size() <= 128 &&
+        d.contentExcerpt is string && d.contentExcerpt.size() <= 240 &&
+        d.contentDeleted is bool &&
+        d.strikeNumber is number && d.strikeNumber >= 1 && d.strikeNumber <= 99 &&
+        d.triggeredBan is bool &&
+        isValidId(d.issuedBy) &&
+        d.issuedByEmail is string && d.issuedByEmail.size() >= 3 && d.issuedByEmail.size() <= 200 &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidUserPrivate(d) {
+      return d.keys().hasAll(['uid', 'email', 'username', 'acceptedTerms', 'acceptedPrivacy', 'ageConfirmed', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['uid', 'email', 'username', 'acceptedTerms', 'acceptedPrivacy', 'ageConfirmed', 'showCountry', 'allowDirectMessages', 'blockedUserIds', 'createdAt', 'updatedAt']) &&
+        isValidId(d.uid) &&
+        d.email is string && d.email.size() >= 3 && d.email.size() <= 200 &&
+        d.username is string && d.username.size() >= 3 && d.username.size() <= 32 && d.username.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.acceptedTerms is bool && d.acceptedPrivacy is bool && d.ageConfirmed is bool &&
+        (!('showCountry' in d) || d.showCountry is bool) &&
+        (!('allowDirectMessages' in d) || d.allowDirectMessages is bool) &&
+        (!('blockedUserIds' in d) || (d.blockedUserIds is list && d.blockedUserIds.size() <= 50 && (d.blockedUserIds.size() == 0 || d.blockedUserIds[0] is string))) &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(d) {
+      return d.keys().hasAll(['uid', 'username', 'displayName', 'role', 'reputation', 'followersCount', 'softwareCount', 'publicationsCount', 'isBanned', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['uid', 'username', 'displayName', 'bio', 'avatarUrl', 'country', 'website', 'role', 'reputation', 'followersCount', 'softwareCount', 'publicationsCount', 'isBanned', 'warningsCount', 'banReason', 'shelfNftIds', 'avatarFrame', 'bannerTheme', 'statusText', 'referralCode', 'referredBy', 'showroomLighting', 'showroomPodium', 'showroomMood', 'createdAt', 'updatedAt']) &&
+        isValidId(d.uid) &&
+        d.username is string && d.username.size() >= 3 && d.username.size() <= 32 && d.username.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 64 &&
+        (!('bio' in d) || (d.bio is string && d.bio.size() <= 600)) &&
+        (!('avatarUrl' in d) || isSafeUrl(d.avatarUrl)) &&
+        (!('country' in d) || (d.country is string && d.country.size() <= 64)) &&
+        (!('website' in d) || isSafeUrl(d.website)) &&
+        (!('warningsCount' in d) || (d.warningsCount is number && d.warningsCount >= 0 && d.warningsCount <= 99)) &&
+        (!('banReason' in d) || (d.banReason is string && d.banReason.size() <= 300)) &&
+        (!('shelfNftIds' in d) || (d.shelfNftIds is list && d.shelfNftIds.size() <= 12 && (d.shelfNftIds.size() == 0 || d.shelfNftIds[0] is string))) &&
+        (!('avatarFrame' in d) || (d.avatarFrame is string && d.avatarFrame.size() <= 32)) &&
+        (!('bannerTheme' in d) || (d.bannerTheme is string && d.bannerTheme.size() <= 32)) &&
+        (!('statusText' in d) || (d.statusText is string && d.statusText.size() <= 120)) &&
+        (!('referralCode' in d) || (d.referralCode is string && d.referralCode.size() <= 24)) &&
+        (!('referredBy' in d) || (d.referredBy is string && d.referredBy.size() <= 24)) &&
+        (!('showroomLighting' in d) || (d.showroomLighting is string && d.showroomLighting.size() <= 24)) &&
+        (!('showroomPodium' in d) || (d.showroomPodium is string && d.showroomPodium.size() <= 24)) &&
+        (!('showroomMood' in d) || (d.showroomMood is string && d.showroomMood.size() <= 24)) &&
+        d.role in ['member', 'verified_developer', 'seller', 'moderator', 'admin'] &&
+        d.reputation is number && d.followersCount is number && d.softwareCount is number && d.publicationsCount is number &&
+        d.isBanned is bool && d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidSoftware(d) {
+      return d.keys().hasAll(['title', 'slug', 'category', 'shortDescription', 'description', 'version', 'platforms', 'price', 'currency', 'license', 'scanStatus', 'status', 'sellerId', 'sellerName', 'ratingAvg', 'ratingCount', 'viewsCount', 'downloadsCount', 'tags', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['title', 'slug', 'category', 'shortDescription', 'description', 'version', 'platforms', 'systemRequirements', 'price', 'currency', 'license', 'changelog', 'installInstructions', 'usageRules', 'coverUrl', 'downloadUrl', 'sha256', 'scanStatus', 'status', 'sellerId', 'sellerName', 'ratingAvg', 'ratingCount', 'viewsCount', 'downloadsCount', 'tags', 'createdAt', 'updatedAt']) &&
+        d.title is string && d.title.size() >= 2 && d.title.size() <= 100 &&
+        d.slug is string && d.slug.size() >= 2 && d.slug.size() <= 120 && d.slug.matches('^[a-zA-Z0-9_\\-]+$') &&
+        d.category is string && d.category.size() >= 2 && d.category.size() <= 60 &&
+        d.shortDescription is string && d.shortDescription.size() >= 10 && d.shortDescription.size() <= 220 &&
+        d.description is string && d.description.size() >= 20 && d.description.size() <= 6000 &&
+        d.version is string && d.version.size() >= 1 && d.version.size() <= 32 &&
+        d.platforms is list && d.platforms.size() >= 1 && d.platforms.size() <= 8 && d.platforms[0] is string &&
+        (!('systemRequirements' in d) || (d.systemRequirements is string && d.systemRequirements.size() <= 1000)) &&
+        d.price is number && d.price >= 0 && d.price <= 50000 &&
+        d.currency == 'USD' &&
+        d.license is string && d.license.size() >= 2 && d.license.size() <= 64 &&
+        (!('changelog' in d) || (d.changelog is string && d.changelog.size() <= 2000)) &&
+        (!('installInstructions' in d) || (d.installInstructions is string && d.installInstructions.size() <= 2000)) &&
+        (!('usageRules' in d) || (d.usageRules is string && d.usageRules.size() <= 1500)) &&
+        (!('coverUrl' in d) || isSafeUrl(d.coverUrl)) &&
+        (!('downloadUrl' in d) || isSafeUrl(d.downloadUrl)) &&
+        (!('sha256' in d) || (d.sha256 is string && d.sha256.size() <= 64)) &&
+        d.scanStatus in ['pending_review', 'verified_clean', 'quarantined', 'unverified'] &&
+        d.status in ['pending', 'published', 'rejected', 'archived'] &&
+        isValidId(d.sellerId) &&
+        d.sellerName is string && d.sellerName.size() >= 1 && d.sellerName.size() <= 64 &&
+        d.ratingAvg is number && d.ratingAvg >= 0 && d.ratingAvg <= 5 &&
+        d.ratingCount is number && d.ratingCount >= 0 &&
+        d.viewsCount is number && d.viewsCount >= 0 &&
+        d.downloadsCount is number && d.downloadsCount >= 0 &&
+        d.tags is list && d.tags.size() <= 10 && (d.tags.size() == 0 || d.tags[0] is string) &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidReview(d) {
+      return d.keys().hasAll(['softwareId', 'authorId', 'authorName', 'rating', 'comment', 'verifiedPurchase', 'createdAt']) &&
+        d.keys().hasOnly(['softwareId', 'authorId', 'authorName', 'rating', 'comment', 'verifiedPurchase', 'createdAt']) &&
+        isValidId(d.softwareId) && isValidId(d.authorId) &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 64 &&
+        d.rating is number && d.rating >= 1 && d.rating <= 5 &&
+        d.comment is string && d.comment.size() >= 4 && d.comment.size() <= 1500 &&
+        d.verifiedPurchase is bool && d.createdAt is timestamp;
+    }
+
+    function isValidPublication(d) {
+      return d.keys().hasAll(['title', 'type', 'category', 'content', 'tags', 'status', 'authorId', 'authorName', 'likesCount', 'viewsCount', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['title', 'type', 'category', 'excerpt', 'content', 'codeBlock', 'externalUrl', 'coverUrl', 'tags', 'status', 'authorId', 'authorName', 'likesCount', 'viewsCount', 'createdAt', 'updatedAt']) &&
+        d.title is string && d.title.size() >= 3 && d.title.size() <= 140 &&
+        d.type in ['Software Release', 'Development Log', 'Tutorial', 'Source Code', 'Project Showcase', 'Technical Article', 'Update Announcement'] &&
+        d.category is string && d.category.size() >= 2 && d.category.size() <= 60 &&
+        (!('excerpt' in d) || (d.excerpt is string && d.excerpt.size() <= 300)) &&
+        d.content is string && d.content.size() >= 10 && d.content.size() <= 12000 &&
+        (!('codeBlock' in d) || (d.codeBlock is string && d.codeBlock.size() <= 6000)) &&
+        (!('externalUrl' in d) || isSafeUrl(d.externalUrl)) &&
+        (!('coverUrl' in d) || isSafeUrl(d.coverUrl)) &&
+        d.tags is list && d.tags.size() <= 10 && (d.tags.size() == 0 || d.tags[0] is string) &&
+        d.status in ['draft', 'published'] &&
+        isValidId(d.authorId) &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 64 &&
+        d.likesCount is number && d.likesCount >= 0 &&
+        d.viewsCount is number && d.viewsCount >= 0 &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidDiscussion(d) {
+      return d.keys().hasAll(['title', 'section', 'body', 'pinned', 'authorId', 'authorName', 'repliesCount', 'likesCount', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['title', 'section', 'body', 'pinned', 'locked', 'tags', 'solvedReplyId', 'poll', 'imageUrl', 'authorId', 'authorName', 'repliesCount', 'likesCount', 'createdAt', 'updatedAt']) &&
+        d.title is string && d.title.size() >= 4 && d.title.size() <= 160 &&
+        d.section in ['General Discussion', 'Programming', 'Software Development', 'Cybersecurity', 'Open Source', 'Project Showcase', 'Help & Support', 'Announcements'] &&
+        d.body is string && d.body.size() >= 10 && d.body.size() <= 8000 &&
+        d.pinned is bool &&
+        (!('locked' in d) || d.locked is bool) &&
+        (!('tags' in d) || (d.tags is list && d.tags.size() <= 5 && (d.tags.size() == 0 || d.tags[0] is string))) &&
+        (!('solvedReplyId' in d) || (d.solvedReplyId is string && d.solvedReplyId.size() <= 128)) &&
+        (!('imageUrl' in d) || isSafeUrl(d.imageUrl)) &&
+        (!('poll' in d) || (
+          d.poll is map &&
+          d.poll.keys().hasAll(['question', 'options', 'totalVotes']) &&
+          d.poll.keys().hasOnly(['question', 'options', 'totalVotes', 'closed']) &&
+          d.poll.question is string && d.poll.question.size() >= 4 && d.poll.question.size() <= 160 &&
+          d.poll.options is list && d.poll.options.size() >= 2 && d.poll.options.size() <= 5 &&
+          d.poll.totalVotes is number && d.poll.totalVotes >= 0 &&
+          (!('closed' in d.poll) || d.poll.closed is bool)
+        )) &&
+        isValidId(d.authorId) &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 64 &&
+        d.repliesCount is number && d.repliesCount >= 0 &&
+        d.likesCount is number && d.likesCount >= 0 &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidReply(d) {
+      return d.keys().hasAll(['discussionId', 'authorId', 'authorName', 'body', 'createdAt']) &&
+        d.keys().hasOnly(['discussionId', 'authorId', 'authorName', 'body', 'quotedAuthor', 'quotedText', 'parentId', 'imageUrl', 'likesCount', 'createdAt']) &&
+        isValidId(d.discussionId) && isValidId(d.authorId) &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 64 &&
+        d.body is string && d.body.size() >= 2 && d.body.size() <= 4000 &&
+        (!('quotedAuthor' in d) || (d.quotedAuthor is string && d.quotedAuthor.size() <= 64)) &&
+        (!('quotedText' in d) || (d.quotedText is string && d.quotedText.size() <= 400)) &&
+        (!('parentId' in d) || (d.parentId is string && d.parentId.size() <= 128)) &&
+        (!('imageUrl' in d) || isSafeUrl(d.imageUrl)) &&
+        (!('likesCount' in d) || (d.likesCount is number && d.likesCount >= 0)) &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidForumBookmark(d) {
+      return d.keys().hasAll(['userId', 'topicId', 'createdAt']) &&
+        d.keys().hasOnly(['userId', 'topicId', 'createdAt']) &&
+        isValidId(d.userId) && isValidId(d.topicId) &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidForumReaction(d) {
+      return d.keys().hasAll(['userId', 'topicId', 'targetId', 'kind', 'createdAt']) &&
+        d.keys().hasOnly(['userId', 'topicId', 'targetId', 'kind', 'createdAt']) &&
+        isValidId(d.userId) && isValidId(d.topicId) && isValidId(d.targetId) &&
+        d.kind in ['like', 'fire', 'idea', 'gem'] &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidForumPollVote(d) {
+      return d.keys().hasAll(['userId', 'topicId', 'optionId', 'createdAt']) &&
+        d.keys().hasOnly(['userId', 'topicId', 'optionId', 'createdAt']) &&
+        isValidId(d.userId) && isValidId(d.topicId) && isValidId(d.optionId) &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidCartItem(d) {
+      return d.keys().hasAll(['userId', 'softwareId', 'title', 'price', 'license', 'sellerId', 'sellerName', 'createdAt']) &&
+        d.keys().hasOnly(['userId', 'softwareId', 'title', 'price', 'license', 'sellerId', 'sellerName', 'createdAt']) &&
+        isValidId(d.userId) && isValidId(d.softwareId) &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 100 &&
+        d.price is number && d.price >= 0 && d.price <= 50000 &&
+        d.license is string && d.license.size() >= 1 && d.license.size() <= 64 &&
+        isValidId(d.sellerId) && d.sellerName is string && d.sellerName.size() <= 64 &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidOrder(d) {
+      return d.keys().hasAll(['buyerId', 'buyerEmail', 'itemIds', 'itemTitles', 'subtotal', 'platformFee', 'total', 'currency', 'paymentMode', 'status', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['buyerId', 'buyerEmail', 'itemIds', 'itemTitles', 'subtotal', 'platformFee', 'total', 'currency', 'paymentMode', 'paymentMethodType', 'paymentMethodLabel', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(d.buyerId) &&
+        d.buyerEmail is string && d.buyerEmail.size() >= 3 && d.buyerEmail.size() <= 200 &&
+        d.itemIds is list && d.itemIds.size() >= 1 && d.itemIds.size() <= 20 && d.itemIds[0] is string &&
+        d.itemTitles is list && d.itemTitles.size() >= 1 && d.itemTitles.size() <= 20 && d.itemTitles[0] is string &&
+        d.subtotal is number && d.subtotal >= 0 &&
+        d.platformFee is number && d.platformFee >= 0 &&
+        d.total is number && d.total >= 0 &&
+        d.currency == 'USD' &&
+        d.paymentMode in ['test_unconfigured', 'free_license'] &&
+        (!('paymentMethodType' in d) || d.paymentMethodType in ['card', 'crypto', 'none']) &&
+        (!('paymentMethodLabel' in d) || (d.paymentMethodLabel is string && d.paymentMethodLabel.size() <= 120)) &&
+        d.status in ['pending_payment_provider', 'completed_free', 'refund_requested', 'refunded'] &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidPaymentMethod(d) {
+      return d.keys().hasAll(['userId', 'type', 'label', 'usage', 'isDefaultBuy', 'isDefaultPayout', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['userId', 'type', 'label', 'usage', 'isDefaultBuy', 'isDefaultPayout', 'cardBrand', 'cardHolder', 'cardLast4', 'cryptoNetwork', 'walletAddress', 'isPublicForCheckout', 'createdAt', 'updatedAt']) &&
+        isValidId(d.userId) &&
+        d.type in ['card', 'crypto'] &&
+        d.label is string && d.label.size() >= 1 && d.label.size() <= 80 &&
+        d.usage in ['buy', 'payout', 'both'] &&
+        d.isDefaultBuy is bool && d.isDefaultPayout is bool &&
+        (d.type != 'card' || (
+          'cardBrand' in d && d.cardBrand in ['Visa', 'Mastercard', 'Amex', 'Mir', 'UnionPay', 'Other'] &&
+          'cardLast4' in d && d.cardLast4 is string && d.cardLast4.matches('^[0-9]{4}$') &&
+          (!('cardHolder' in d) || (d.cardHolder is string && d.cardHolder.size() <= 80))
+        )) &&
+        (d.type != 'crypto' || (
+          'cryptoNetwork' in d && d.cryptoNetwork in ['USDT_TRC20', 'ETH_ERC20', 'USDT_BEP20', 'BTC', 'SOL', 'TON'] &&
+          'walletAddress' in d && d.walletAddress is string && d.walletAddress.size() >= 20 && d.walletAddress.size() <= 120
+        )) &&
+        (!('isPublicForCheckout' in d) || d.isPublicForCheckout is bool) &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidSellerPublicPayout(d) {
+      return d.keys().hasAll(['sellerId', 'cryptoNetwork', 'walletAddress', 'label', 'updatedAt']) &&
+        d.keys().hasOnly(['sellerId', 'cryptoNetwork', 'walletAddress', 'label', 'updatedAt']) &&
+        isValidId(d.sellerId) &&
+        d.cryptoNetwork in ['USDT_TRC20', 'ETH_ERC20', 'USDT_BEP20', 'BTC', 'SOL', 'TON'] &&
+        d.walletAddress is string && d.walletAddress.size() >= 20 && d.walletAddress.size() <= 120 &&
+        d.label is string && d.label.size() >= 1 && d.label.size() <= 80 &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidSellerSale(d) {
+      return d.keys().hasAll(['orderId', 'buyerId', 'sellerId', 'softwareId', 'softwareTitle', 'grossAmount', 'platformFee', 'sellerNet', 'currency', 'payoutTargetType', 'payoutTargetLabel', 'status', 'createdAt']) &&
+        d.keys().hasOnly(['orderId', 'buyerId', 'sellerId', 'softwareId', 'softwareTitle', 'grossAmount', 'platformFee', 'sellerNet', 'currency', 'payoutTargetType', 'payoutTargetLabel', 'status', 'createdAt']) &&
+        isValidId(d.orderId) && isValidId(d.buyerId) && isValidId(d.sellerId) && isValidId(d.softwareId) &&
+        d.softwareTitle is string && d.softwareTitle.size() >= 1 && d.softwareTitle.size() <= 120 &&
+        d.grossAmount is number && d.grossAmount >= 0 &&
+        d.platformFee is number && d.platformFee >= 0 &&
+        d.sellerNet is number && d.sellerNet >= 0 &&
+        d.currency == 'USD' &&
+        d.payoutTargetType in ['card', 'crypto', 'unassigned'] &&
+        d.payoutTargetLabel is string && d.payoutTargetLabel.size() <= 120 &&
+        d.status in ['pending_payment_provider', 'completed_free', 'refund_requested', 'refunded'] &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidNftGift(d) {
+      return d.keys().hasAll(['giftId', 'giftName', 'rarity', 'editionNumber', 'senderId', 'senderName', 'recipientId', 'recipientName', 'discussionId', 'replyId', 'message', 'isFreePromo', 'pricePaid', 'currency', 'createdAt']) &&
+        d.keys().hasOnly(['giftId', 'giftName', 'rarity', 'editionNumber', 'senderId', 'senderName', 'recipientId', 'recipientName', 'discussionId', 'replyId', 'message', 'isFreePromo', 'pricePaid', 'currency', 'createdAt']) &&
+        isValidId(d.giftId) &&
+        d.giftName is string && d.giftName.size() >= 2 && d.giftName.size() <= 80 &&
+        d.rarity in ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'] &&
+        d.editionNumber is number && d.editionNumber >= 1 && d.editionNumber <= 9999 &&
+        isValidId(d.senderId) &&
+        d.senderName is string && d.senderName.size() >= 1 && d.senderName.size() <= 64 &&
+        isValidId(d.recipientId) &&
+        d.recipientName is string && d.recipientName.size() >= 1 && d.recipientName.size() <= 64 &&
+        d.discussionId is string && d.discussionId.size() <= 128 &&
+        d.replyId is string && d.replyId.size() <= 128 &&
+        d.message is string && d.message.size() <= 160 &&
+        d.isFreePromo is bool &&
+        d.pricePaid is number && d.pricePaid >= 0 && d.pricePaid <= 500 &&
+        d.currency == 'USD' &&
+        d.createdAt is timestamp;
+    }
+
+    function isLaunchFreeNftId(id) {
+      return id in [
+        'vc-obsidian-core', 'vc-ghost-terminal', 'vc-hex-monolith', 'vc-pulse-visor',
+        'vc-binary-shield', 'vc-phantom-node', 'vc-zero-day-key', 'vc-astral-byte',
+        'vc-voltage-core', 'vc-cipher-prism', 'vc-binary-lotus', 'vc-neon-eclipse',
+        'vc-ember-shard', 'vc-kernel-crown', 'vc-crimson-apex'
+      ];
+    }
+
+    function isValidGlobalChatMessage(d) {
+      return d.keys().hasAll(['room', 'authorId', 'authorName', 'body', 'replyToAuthor', 'replyToExcerpt', 'createdAt']) &&
+        d.keys().hasOnly(['room', 'authorId', 'authorName', 'body', 'replyToAuthor', 'replyToExcerpt', 'createdAt']) &&
+        d.room in ['General', 'Games', 'Chess & MC', 'Dev Help'] &&
+        isValidId(d.authorId) &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 64 &&
+        d.body is string && d.body.size() >= 1 && d.body.size() <= 500 &&
+        d.replyToAuthor is string && d.replyToAuthor.size() <= 64 &&
+        d.replyToExcerpt is string && d.replyToExcerpt.size() <= 140 &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidGameListing(d) {
+      return d.keys().hasAll(['title', 'genre', 'description', 'gameUrl', 'controlsHint', 'accentHex', 'creatorId', 'creatorName', 'playsCount', 'likesCount', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['title', 'genre', 'description', 'gameUrl', 'controlsHint', 'accentHex', 'creatorId', 'creatorName', 'playsCount', 'likesCount', 'createdAt', 'updatedAt']) &&
+        d.title is string && d.title.size() >= 3 && d.title.size() <= 80 &&
+        d.genre in ['Arcade', 'Puzzle', 'Strategy', 'Chess', 'Action', 'Multiplayer', 'Simulation', 'Other'] &&
+        d.description is string && d.description.size() >= 10 && d.description.size() <= 600 &&
+        d.gameUrl is string && d.gameUrl.size() >= 10 && d.gameUrl.size() <= 500 && d.gameUrl.matches('^https://[^\\s]+$') &&
+        d.controlsHint is string && d.controlsHint.size() <= 140 &&
+        d.accentHex is string && d.accentHex.matches('^#[0-9a-fA-F]{6}$') &&
+        isValidId(d.creatorId) &&
+        d.creatorName is string && d.creatorName.size() >= 1 && d.creatorName.size() <= 64 &&
+        d.playsCount is number && d.playsCount >= 0 &&
+        d.likesCount is number && d.likesCount >= 0 &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidGameComment(d) {
+      return d.keys().hasAll(['gameId', 'authorId', 'authorName', 'body', 'createdAt']) &&
+        d.keys().hasOnly(['gameId', 'authorId', 'authorName', 'body', 'createdAt']) &&
+        isValidId(d.gameId) &&
+        isValidId(d.authorId) &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 64 &&
+        d.body is string && d.body.size() >= 2 && d.body.size() <= 500 &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidCustomNft(d) {
+      return d.keys().hasAll(['name', 'description', 'theme', 'rarity', 'iconKey', 'accentHex', 'maxSupply', 'price', 'creatorId', 'creatorName', 'status', 'adminNote', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['name', 'description', 'theme', 'rarity', 'iconKey', 'accentHex', 'maxSupply', 'price', 'creatorId', 'creatorName', 'status', 'adminNote', 'createdAt', 'updatedAt']) &&
+        d.name is string && d.name.size() >= 2 && d.name.size() <= 64 &&
+        d.description is string && d.description.size() >= 6 && d.description.size() <= 400 &&
+        d.theme in ['Voidcore', 'Chess', 'Software', 'Minecraft', 'Other', 'Community'] &&
+        d.rarity in ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'] &&
+        d.iconKey is string && d.iconKey.size() >= 2 && d.iconKey.size() <= 32 &&
+        d.accentHex is string && d.accentHex.matches('^#[0-9a-fA-F]{6}$') &&
+        d.maxSupply is number && d.maxSupply >= 1 && d.maxSupply <= 1000 &&
+        d.price is number && d.price >= 0 && d.price <= 500 &&
+        isValidId(d.creatorId) &&
+        d.creatorName is string && d.creatorName.size() >= 1 && d.creatorName.size() <= 64 &&
+        d.status in ['pending', 'approved', 'rejected'] &&
+        d.adminNote is string && d.adminNote.size() <= 300 &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidJoke(d) {
+      return d.keys().hasAll(['category', 'text', 'authorId', 'authorName', 'likesCount', 'createdAt']) &&
+        d.keys().hasOnly(['category', 'text', 'authorId', 'authorName', 'likesCount', 'createdAt']) &&
+        d.category in ['Programming', 'Chess', 'Minecraft', 'Dev Life'] &&
+        d.text is string && d.text.size() >= 8 && d.text.size() <= 600 &&
+        isValidId(d.authorId) &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 64 &&
+        d.likesCount is number && d.likesCount >= 0 &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidServiceListing(d) {
+      return d.keys().hasAll(['title', 'category', 'description', 'priceType', 'price', 'currency', 'deliveryDays', 'contactNote', 'sellerId', 'sellerName', 'status', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['title', 'category', 'description', 'priceType', 'price', 'currency', 'deliveryDays', 'contactNote', 'sellerId', 'sellerName', 'status', 'createdAt', 'updatedAt']) &&
+        d.title is string && d.title.size() >= 4 && d.title.size() <= 100 &&
+        d.category in ['Software Development', 'Security Audit', 'Minecraft & Servers', 'Chess Coaching & Bots', 'UI/UX Design', 'DevOps & Hosting', 'Code Review', 'Consulting'] &&
+        d.description is string && d.description.size() >= 15 && d.description.size() <= 2000 &&
+        d.priceType in ['fixed', 'hourly', 'starting'] &&
+        d.price is number && d.price >= 0 && d.price <= 50000 &&
+        d.currency == 'USD' &&
+        d.deliveryDays is number && d.deliveryDays >= 1 && d.deliveryDays <= 180 &&
+        d.contactNote is string && d.contactNote.size() <= 240 &&
+        isValidId(d.sellerId) &&
+        d.sellerName is string && d.sellerName.size() >= 1 && d.sellerName.size() <= 64 &&
+        d.status in ['active', 'paused'] &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidServiceOrder(d) {
+      return d.keys().hasAll(['serviceId', 'serviceTitle', 'buyerId', 'buyerName', 'sellerId', 'sellerName', 'price', 'currency', 'requirements', 'status', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['serviceId', 'serviceTitle', 'buyerId', 'buyerName', 'sellerId', 'sellerName', 'price', 'currency', 'requirements', 'status', 'disputeReason', 'createdAt', 'updatedAt']) &&
+        isValidId(d.serviceId) &&
+        d.serviceTitle is string && d.serviceTitle.size() >= 2 && d.serviceTitle.size() <= 100 &&
+        isValidId(d.buyerId) &&
+        d.buyerName is string && d.buyerName.size() >= 1 && d.buyerName.size() <= 64 &&
+        isValidId(d.sellerId) &&
+        d.sellerName is string && d.sellerName.size() >= 1 && d.sellerName.size() <= 64 &&
+        d.price is number && d.price >= 0 && d.price <= 50000 &&
+        d.currency == 'USD' &&
+        d.requirements is string && d.requirements.size() >= 4 && d.requirements.size() <= 1200 &&
+        d.status in ['requested', 'accepted', 'in_progress', 'in_review', 'completed', 'disputed', 'cancelled'] &&
+        (!('disputeReason' in d) || (d.disputeReason is string && d.disputeReason.size() <= 500)) &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidGameScore(d) {
+      return d.keys().hasAll(['gameId', 'userId', 'userName', 'score', 'seasonKey', 'createdAt']) &&
+        d.keys().hasOnly(['gameId', 'userId', 'userName', 'score', 'seasonKey', 'createdAt']) &&
+        d.gameId in ['snake', 'reflex', 'memory'] &&
+        isValidId(d.userId) &&
+        d.userName is string && d.userName.size() >= 1 && d.userName.size() <= 64 &&
+        d.score is number && d.score > 0 && d.score <= 999999 &&
+        d.seasonKey is string && d.seasonKey.matches('^[0-9]{4}-[0-9]{2}$') &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidNftMarketListing(d) {
+      return d.keys().hasAll(['giftTxId', 'giftId', 'giftName', 'rarity', 'editionNumber', 'sellerId', 'sellerName', 'saleType', 'price', 'highestBid', 'highestBidderId', 'highestBidderName', 'bidCount', 'endsAt', 'status', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['giftTxId', 'giftId', 'giftName', 'rarity', 'editionNumber', 'sellerId', 'sellerName', 'saleType', 'price', 'highestBid', 'highestBidderId', 'highestBidderName', 'bidCount', 'endsAt', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(d.giftTxId) && isValidId(d.giftId) &&
+        d.giftName is string && d.giftName.size() >= 2 && d.giftName.size() <= 80 &&
+        d.rarity in ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'] &&
+        d.editionNumber is number && d.editionNumber >= 1 && d.editionNumber <= 9999 &&
+        isValidId(d.sellerId) &&
+        d.sellerName is string && d.sellerName.size() >= 1 && d.sellerName.size() <= 64 &&
+        d.saleType in ['fixed', 'auction'] &&
+        d.price is number && d.price >= 1 && d.price <= 50000 &&
+        d.highestBid is number && d.highestBid >= 0 && d.highestBid <= 500000 &&
+        d.highestBidderId is string && d.highestBidderId.size() <= 128 &&
+        d.highestBidderName is string && d.highestBidderName.size() <= 64 &&
+        d.bidCount is number && d.bidCount >= 0 &&
+        d.endsAt is string && d.endsAt.size() <= 64 &&
+        d.status in ['active', 'sold', 'cancelled'] &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidServiceReview(d) {
+      return d.keys().hasAll(['serviceId', 'orderId', 'sellerId', 'authorId', 'authorName', 'rating', 'comment', 'createdAt']) &&
+        d.keys().hasOnly(['serviceId', 'orderId', 'sellerId', 'authorId', 'authorName', 'rating', 'comment', 'createdAt']) &&
+        isValidId(d.serviceId) && isValidId(d.orderId) && isValidId(d.sellerId) && isValidId(d.authorId) &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 64 &&
+        d.rating is number && d.rating >= 1 && d.rating <= 5 &&
+        d.comment is string && d.comment.size() >= 4 && d.comment.size() <= 1000 &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidFavorite(d) {
+      return d.keys().hasAll(['userId', 'softwareId', 'createdAt']) &&
+        d.keys().hasOnly(['userId', 'softwareId', 'createdAt']) &&
+        isValidId(d.userId) && isValidId(d.softwareId) && d.createdAt is timestamp;
+    }
+
+    function isValidFollow(d) {
+      return d.keys().hasAll(['followerId', 'targetId', 'createdAt']) &&
+        d.keys().hasOnly(['followerId', 'targetId', 'createdAt']) &&
+        isValidId(d.followerId) && isValidId(d.targetId) && d.followerId != d.targetId && d.createdAt is timestamp;
+    }
+
+    function isValidMessage(d) {
+      return d.keys().hasAll(['threadId', 'senderId', 'senderName', 'recipientId', 'recipientName', 'participants', 'body', 'createdAt']) &&
+        d.keys().hasOnly(['threadId', 'senderId', 'senderName', 'recipientId', 'recipientName', 'participants', 'body', 'createdAt']) &&
+        d.threadId is string && d.threadId.size() >= 3 && d.threadId.size() <= 260 &&
+        isValidId(d.senderId) && isValidId(d.recipientId) && d.senderId != d.recipientId &&
+        d.senderName is string && d.senderName.size() <= 64 &&
+        d.recipientName is string && d.recipientName.size() <= 64 &&
+        d.participants is list && d.participants.size() == 2 && d.participants[0] is string &&
+        d.body is string && d.body.size() >= 1 && d.body.size() <= 2000 &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidNotification(d) {
+      return d.keys().hasAll(['userId', 'type', 'title', 'message', 'read', 'createdAt']) &&
+        d.keys().hasOnly(['userId', 'type', 'title', 'message', 'linkPage', 'read', 'createdAt']) &&
+        isValidId(d.userId) &&
+        d.type in ['purchase', 'sale', 'message', 'reply', 'review', 'follow', 'update', 'moderation', 'order', 'bid', 'reward', 'referral', 'team'] &&
+        d.title is string && d.title.size() >= 2 && d.title.size() <= 120 &&
+        d.message is string && d.message.size() >= 2 && d.message.size() <= 400 &&
+        (!('linkPage' in d) || (d.linkPage is string && d.linkPage.size() <= 80)) &&
+        d.read is bool && d.createdAt is timestamp;
+    }
+
+    function isValidSoftwareCollection(d) {
+      return d.keys().hasAll(['userId', 'authorName', 'title', 'description', 'softwareIds', 'isPublic', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['userId', 'authorName', 'title', 'description', 'softwareIds', 'isPublic', 'createdAt', 'updatedAt']) &&
+        isValidId(d.userId) &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 64 &&
+        d.title is string && d.title.size() >= 2 && d.title.size() <= 80 &&
+        d.description is string && d.description.size() <= 300 &&
+        d.softwareIds is list && d.softwareIds.size() <= 30 && (d.softwareIds.size() == 0 || d.softwareIds[0] is string) &&
+        d.isPublic is bool &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidPromoCode(d) {
+      return d.keys().hasAll(['code', 'sellerId', 'sellerName', 'discountPercent', 'maxUses', 'usedCount', 'active', 'expiresAt', 'createdAt']) &&
+        d.keys().hasOnly(['code', 'sellerId', 'sellerName', 'discountPercent', 'maxUses', 'usedCount', 'active', 'expiresAt', 'createdAt']) &&
+        d.code is string && d.code.size() >= 3 && d.code.size() <= 24 && d.code.matches('^[A-Z0-9_\\-]+$') &&
+        isValidId(d.sellerId) &&
+        d.sellerName is string && d.sellerName.size() >= 1 && d.sellerName.size() <= 64 &&
+        d.discountPercent is number && d.discountPercent >= 1 && d.discountPercent <= 80 &&
+        d.maxUses is number && d.maxUses >= 0 && d.maxUses <= 100000 &&
+        d.usedCount is number && d.usedCount >= 0 &&
+        d.active is bool &&
+        d.expiresAt is string && d.expiresAt.size() <= 64 &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidSoftwareBundle(d) {
+      return d.keys().hasAll(['title', 'description', 'sellerId', 'sellerName', 'softwareIds', 'discountPercent', 'createdAt']) &&
+        d.keys().hasOnly(['title', 'description', 'sellerId', 'sellerName', 'softwareIds', 'discountPercent', 'createdAt']) &&
+        d.title is string && d.title.size() >= 2 && d.title.size() <= 80 &&
+        d.description is string && d.description.size() <= 300 &&
+        isValidId(d.sellerId) &&
+        d.sellerName is string && d.sellerName.size() >= 1 && d.sellerName.size() <= 64 &&
+        d.softwareIds is list && d.softwareIds.size() >= 2 && d.softwareIds.size() <= 10 && d.softwareIds[0] is string &&
+        d.discountPercent is number && d.discountPercent >= 5 && d.discountPercent <= 60 &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidDeveloperTeam(d) {
+      return d.keys().hasAll(['name', 'tag', 'description', 'accentHex', 'ownerId', 'ownerName', 'memberIds', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['name', 'tag', 'description', 'accentHex', 'ownerId', 'ownerName', 'memberIds', 'createdAt', 'updatedAt']) &&
+        d.name is string && d.name.size() >= 2 && d.name.size() <= 60 &&
+        d.tag is string && d.tag.size() >= 2 && d.tag.size() <= 8 && d.tag.matches('^[A-Z0-9]+$') &&
+        d.description is string && d.description.size() <= 300 &&
+        d.accentHex is string && d.accentHex.matches('^#[0-9a-fA-F]{6}$') &&
+        isValidId(d.ownerId) &&
+        d.ownerName is string && d.ownerName.size() >= 1 && d.ownerName.size() <= 64 &&
+        d.memberIds is list && d.memberIds.size() >= 1 && d.memberIds.size() <= 50 && d.memberIds[0] is string &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidRoadmapIdea(d) {
+      return d.keys().hasAll(['title', 'description', 'category', 'status', 'authorId', 'authorName', 'votesCount', 'voterIds', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['title', 'description', 'category', 'status', 'authorId', 'authorName', 'votesCount', 'voterIds', 'createdAt', 'updatedAt']) &&
+        d.title is string && d.title.size() >= 4 && d.title.size() <= 120 &&
+        d.description is string && d.description.size() >= 8 && d.description.size() <= 800 &&
+        d.category in ['core', 'marketplace', 'services', 'games', 'nft', 'ui'] &&
+        d.status in ['planned', 'in_progress', 'done'] &&
+        isValidId(d.authorId) &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 64 &&
+        d.votesCount is number && d.votesCount >= 0 &&
+        d.voterIds is list && d.voterIds.size() <= 500 &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidNftCraftLog(d) {
+      return d.keys().hasAll(['userId', 'userName', 'sourceGiftIds', 'sourceRarity', 'resultGiftId', 'resultGiftName', 'resultRarity', 'createdAt']) &&
+        d.keys().hasOnly(['userId', 'userName', 'sourceGiftIds', 'sourceRarity', 'resultGiftId', 'resultGiftName', 'resultRarity', 'createdAt']) &&
+        isValidId(d.userId) &&
+        d.userName is string && d.userName.size() >= 1 && d.userName.size() <= 64 &&
+        d.sourceGiftIds is list && d.sourceGiftIds.size() == 3 &&
+        d.sourceRarity in ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'] &&
+        d.resultGiftId is string && d.resultGiftId.size() >= 1 && d.resultGiftId.size() <= 128 &&
+        d.resultGiftName is string && d.resultGiftName.size() >= 1 && d.resultGiftName.size() <= 120 &&
+        d.resultRarity in ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'] &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidHackathonEvent(d) {
+      return d.keys().hasAll(['title', 'description', 'theme', 'prizeBadge', 'rewardXp', 'endsAt', 'status', 'creatorId', 'creatorName', 'submissions', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['title', 'description', 'theme', 'prizeBadge', 'rewardXp', 'endsAt', 'status', 'creatorId', 'creatorName', 'submissions', 'createdAt', 'updatedAt']) &&
+        d.title is string && d.title.size() >= 3 && d.title.size() <= 120 &&
+        d.description is string && d.description.size() >= 5 && d.description.size() <= 1000 &&
+        d.theme is string && d.theme.size() >= 2 && d.theme.size() <= 80 &&
+        d.prizeBadge is string && d.prizeBadge.size() >= 2 && d.prizeBadge.size() <= 80 &&
+        d.rewardXp is number && d.rewardXp >= 0 && d.rewardXp <= 10000 &&
+        d.endsAt is string && d.endsAt.size() >= 8 && d.endsAt.size() <= 64 &&
+        d.status in ['upcoming', 'active', 'voting', 'completed'] &&
+        isValidId(d.creatorId) &&
+        d.creatorName is string && d.creatorName.size() >= 1 && d.creatorName.size() <= 64 &&
+        d.submissions is list && d.submissions.size() <= 200 &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidBountyTask(d) {
+      return d.keys().hasAll(['title', 'description', 'category', 'rewardUsd', 'rewardXp', 'status', 'authorId', 'authorName', 'assigneeId', 'assigneeName', 'applications', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['title', 'description', 'category', 'rewardUsd', 'rewardXp', 'status', 'authorId', 'authorName', 'assigneeId', 'assigneeName', 'applications', 'createdAt', 'updatedAt']) &&
+        d.title is string && d.title.size() >= 4 && d.title.size() <= 140 &&
+        d.description is string && d.description.size() >= 6 && d.description.size() <= 1200 &&
+        d.category in ['bugfix', 'feature', 'security', 'design', 'docs', 'plugin'] &&
+        d.rewardUsd is number && d.rewardUsd >= 0 && d.rewardUsd <= 100000 &&
+        d.rewardXp is number && d.rewardXp >= 0 && d.rewardXp <= 10000 &&
+        d.status in ['open', 'in_progress', 'completed'] &&
+        isValidId(d.authorId) &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 64 &&
+        d.assigneeId is string && d.assigneeId.size() <= 128 &&
+        d.assigneeName is string && d.assigneeName.size() <= 64 &&
+        d.applications is list && d.applications.size() <= 200 &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidSoftwareChangelog(d) {
+      return d.keys().hasAll(['softwareId', 'version', 'title', 'notes', 'changeType', 'authorId', 'authorName', 'createdAt']) &&
+        d.keys().hasOnly(['softwareId', 'version', 'title', 'notes', 'changeType', 'authorId', 'authorName', 'createdAt']) &&
+        d.softwareId is string && d.softwareId.size() >= 1 && d.softwareId.size() <= 128 &&
+        d.version is string && d.version.size() >= 1 && d.version.size() <= 32 &&
+        d.title is string && d.title.size() >= 2 && d.title.size() <= 120 &&
+        d.notes is string && d.notes.size() >= 4 && d.notes.size() <= 1500 &&
+        d.changeType in ['major', 'feature', 'fix', 'security'] &&
+        isValidId(d.authorId) &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 64 &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidCodeSnippet(d) {
+      return d.keys().hasAll(['title', 'description', 'language', 'code', 'tags', 'authorId', 'authorName', 'likesCount', 'likedBy', 'createdAt']) &&
+        d.keys().hasOnly(['title', 'description', 'language', 'code', 'tags', 'authorId', 'authorName', 'likesCount', 'likedBy', 'createdAt']) &&
+        d.title is string && d.title.size() >= 2 && d.title.size() <= 120 &&
+        d.description is string && d.description.size() <= 400 &&
+        d.language in ['typescript', 'javascript', 'python', 'bash', 'css', 'html'] &&
+        d.code is string && d.code.size() >= 2 && d.code.size() <= 8000 &&
+        d.tags is list && d.tags.size() <= 10 &&
+        isValidId(d.authorId) &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 64 &&
+        d.likesCount is number && d.likesCount >= 0 &&
+        d.likedBy is list && d.likedBy.size() <= 1000 &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidReport(d) {
+      return d.keys().hasAll(['reporterId', 'targetType', 'targetRef', 'category', 'details', 'status', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['reporterId', 'targetType', 'targetRef', 'category', 'details', 'evidenceUrl', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(d.reporterId) &&
+        d.targetType in ['software', 'publication', 'discussion', 'user', 'copyright_dmca'] &&
+        d.targetRef is string && d.targetRef.size() >= 2 && d.targetRef.size() <= 180 &&
+        d.category is string && d.category.size() >= 2 && d.category.size() <= 80 &&
+        d.details is string && d.details.size() >= 10 && d.details.size() <= 3000 &&
+        (!('evidenceUrl' in d) || isSafeUrl(d.evidenceUrl)) &&
+        d.status in ['open', 'in_review', 'resolved', 'dismissed'] &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidFileScan(d) {
+      return d.keys().hasAll(['uploaderId', 'fileName', 'extension', 'mimeType', 'sizeBytes', 'sha256', 'scanStatus', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['uploaderId', 'softwareId', 'fileName', 'extension', 'mimeType', 'sizeBytes', 'sha256', 'scanStatus', 'notes', 'createdAt', 'updatedAt']) &&
+        isValidId(d.uploaderId) &&
+        (!('softwareId' in d) || (d.softwareId is string && d.softwareId.size() <= 128)) &&
+        d.fileName is string && d.fileName.size() >= 1 && d.fileName.size() <= 180 &&
+        d.extension is string && d.extension.size() >= 1 && d.extension.size() <= 20 &&
+        d.mimeType is string && d.mimeType.size() >= 1 && d.mimeType.size() <= 120 &&
+        d.sizeBytes is number && d.sizeBytes >= 0 && d.sizeBytes <= 524288000 &&
+        d.sha256 is string && d.sha256.size() == 64 &&
+        d.scanStatus in ['pending_manual_review', 'blocked_extension', 'verified_clean', 'rejected'] &&
+        (!('notes' in d) || (d.notes is string && d.notes.size() <= 500)) &&
+        d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(d) {
+      return d.keys().hasAll(['actorId', 'actorEmail', 'action', 'target', 'createdAt']) &&
+        d.keys().hasOnly(['actorId', 'actorEmail', 'action', 'target', 'note', 'createdAt']) &&
+        isValidId(d.actorId) &&
+        d.actorEmail is string && d.actorEmail.size() >= 3 && d.actorEmail.size() <= 200 &&
+        d.action is string && d.action.size() >= 2 && d.action.size() <= 100 &&
+        d.target is string && d.target.size() >= 1 && d.target.size() <= 180 &&
+        (!('note' in d) || (d.note is string && d.note.size() <= 500)) &&
+        d.createdAt is timestamp;
+    }
+
+    // Admin markers — strictly controlled by root owner raulsurmanidze2008@gmail.com
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isRootOwner() && isValidAdminMarker(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isRootOwner() && isValidAdminMarker(incoming()) && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(uid) && isRootOwner();
+    }
+
+    // Private user accounts (PII strictly isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserPrivate(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidUserPrivate(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'showCountry', 'allowDirectMessages', 'blockedUserIds', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Public developer profiles (no PII)
+    match /publicProfiles/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if true;
+      allow create: if isValidId(userId) && isOwner(userId) && isValidPublicProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'member' &&
+        incoming().isBanned == false &&
+        (!('warningsCount' in incoming()) || incoming().warningsCount == 0) &&
+        incoming().reputation == 0 &&
+        incoming().followersCount == 0 &&
+        incoming().softwareCount == 0 &&
+        incoming().publicationsCount == 0 &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidPublicProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bio', 'avatarUrl', 'country', 'website', 'shelfNftIds', 'avatarFrame', 'bannerTheme', 'statusText', 'referralCode', 'referredBy', 'showroomLighting', 'showroomPodium', 'showroomMood', 'updatedAt'])) ||
+          (
+            isAnyAdmin() &&
+            existing().role != 'admin' &&
+            userId != request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['warningsCount', 'isBanned', 'banReason', 'updatedAt']) &&
+            incoming().warningsCount == ((('warningsCount' in existing()) ? existing().warningsCount : 0) + 1) &&
+            (incoming().warningsCount >= 3 ? incoming().isBanned == true : incoming().isBanned == existing().isBanned)
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Marketplace software catalog
+    match /software/{softwareId} {
+      allow get: if isValidId(softwareId) && (existing().status == 'published' || (isSignedIn() && existing().sellerId == request.auth.uid) || isSalesAdmin());
+      allow list: if existing().status == 'published' || (isSignedIn() && existing().sellerId == request.auth.uid) || isSalesAdmin();
+      allow create: if isValidId(softwareId) && isSignedIn() && isNotBanned() && isValidSoftware(incoming()) &&
+        incoming().sellerId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().scanStatus == 'pending_review' &&
+        incoming().ratingAvg == 0 && incoming().ratingCount == 0 &&
+        incoming().viewsCount == 0 && incoming().downloadsCount == 0 &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(softwareId) && isSignedIn() && isValidSoftware(incoming()) &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isSalesAdmin() ||
+          (existing().sellerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'shortDescription', 'description', 'version', 'platforms', 'systemRequirements', 'price', 'license', 'changelog', 'installInstructions', 'usageRules', 'coverUrl', 'tags', 'updatedAt']))
+        );
+      allow delete: if isValidId(softwareId) && (isSalesAdmin() || (isSignedIn() && existing().sellerId == request.auth.uid));
+
+      match /reviews/{reviewId} {
+        allow get: if isValidId(softwareId) && isValidId(reviewId);
+        allow list: if true;
+        allow create: if isValidId(softwareId) && isValidId(reviewId) && isSignedIn() && isValidReview(incoming()) &&
+          incoming().authorId == request.auth.uid &&
+          incoming().softwareId == softwareId &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/software/$(softwareId));
+        allow update: if isValidId(softwareId) && isValidId(reviewId) && isValidReview(incoming()) &&
+          incoming().authorId == existing().authorId &&
+          incoming().softwareId == existing().softwareId &&
+          incoming().createdAt == existing().createdAt && (
+            isAdmin() ||
+            (isOwner(existing().authorId) && incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment']))
+          );
+        allow delete: if isValidId(softwareId) && isValidId(reviewId) && (isAdmin() || isOwner(existing().authorId));
+      }
+    }
+
+    // Publications (articles, devlogs, tutorials, source code posts)
+    match /publications/{pubId} {
+      allow get: if isValidId(pubId) && (existing().status == 'published' || (isSignedIn() && existing().authorId == request.auth.uid) || isAdmin());
+      allow list: if existing().status == 'published' || (isSignedIn() && existing().authorId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(pubId) && isSignedIn() && isValidPublication(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().likesCount == 0 && incoming().viewsCount == 0 &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(pubId) && isSignedIn() && isValidPublication(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(existing().authorId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'type', 'category', 'excerpt', 'content', 'codeBlock', 'externalUrl', 'coverUrl', 'tags', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(pubId) && (isAdmin() || isOwner(existing().authorId));
+    }
+
+    // Community forum discussions
+    match /discussions/{topicId} {
+      allow get: if isValidId(topicId);
+      allow list: if true;
+      allow create: if isValidId(topicId) && isSignedIn() && isNotBanned() && isValidDiscussion(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().pinned == false &&
+        (!('locked' in incoming()) || incoming().locked == false) &&
+        (!('solvedReplyId' in incoming()) || incoming().solvedReplyId == '') &&
+        incoming().repliesCount == 0 && incoming().likesCount == 0 &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(topicId) && isSignedIn() && isValidDiscussion(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isChatAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'locked', 'section', 'solvedReplyId', 'updatedAt'])) ||
+          (isOwner(existing().authorId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'section', 'body', 'tags', 'imageUrl', 'solvedReplyId', 'updatedAt'])) ||
+          (isNotBanned() && incoming().diff(existing()).affectedKeys().hasOnly(['repliesCount', 'updatedAt']) && incoming().repliesCount == existing().repliesCount + 1) ||
+          (isNotBanned() && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) && (incoming().likesCount == existing().likesCount + 1 || (existing().likesCount > 0 && incoming().likesCount == existing().likesCount - 1))) ||
+          (isNotBanned() && 'poll' in existing() && 'poll' in incoming() && incoming().diff(existing()).affectedKeys().hasOnly(['poll', 'updatedAt']) && incoming().poll.question == existing().poll.question && incoming().poll.totalVotes == existing().poll.totalVotes + 1)
+        );
+      allow delete: if isValidId(topicId) && (isChatAdmin() || isOwner(existing().authorId));
+
+      match /replies/{replyId} {
+        allow get: if isValidId(topicId) && isValidId(replyId);
+        allow list: if true;
+        allow create: if isValidId(topicId) && isValidId(replyId) && isSignedIn() && isNotBanned() && isValidReply(incoming()) &&
+          incoming().authorId == request.auth.uid &&
+          incoming().discussionId == topicId &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/discussions/$(topicId)) &&
+          (!('locked' in get(/databases/$(database)/documents/discussions/$(topicId)).data) ||
+            get(/databases/$(database)/documents/discussions/$(topicId)).data.locked != true ||
+            isChatAdmin());
+        allow update: if isValidId(topicId) && isValidId(replyId) && isSignedIn() && isValidReply(incoming()) &&
+          incoming().authorId == existing().authorId &&
+          incoming().discussionId == existing().discussionId &&
+          incoming().createdAt == existing().createdAt && (
+            isAdmin() ||
+            (isOwner(existing().authorId) && incoming().diff(existing()).affectedKeys().hasOnly(['body'])) ||
+            (isNotBanned() && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount']) && (incoming().likesCount == (('likesCount' in existing()) ? existing().likesCount : 0) + 1 || (('likesCount' in existing()) && existing().likesCount > 0 && incoming().likesCount == existing().likesCount - 1)))
+          );
+        allow delete: if isValidId(topicId) && isValidId(replyId) && (isChatAdmin() || isOwner(existing().authorId));
+      }
+    }
+
+    // Shopping cart items
+    match /cartItems/{itemId} {
+      allow get: if isValidId(itemId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(itemId) && isSignedIn() && isValidCartItem(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(itemId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // Orders (honest test-mode or free license records)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().buyerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().buyerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(orderId) && isSignedIn() && isValidOrder(incoming()) &&
+        incoming().buyerId == request.auth.uid &&
+        incoming().status in ['pending_payment_provider', 'completed_free'] &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) && isSignedIn() && isValidOrder(incoming()) &&
+        incoming().buyerId == existing().buyerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().buyerId == request.auth.uid && existing().status != 'refunded' && incoming().status == 'refund_requested' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Favorites
+    match /favorites/{favId} {
+      allow get: if isValidId(favId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(favId) && isSignedIn() && isValidFavorite(incoming()) &&
+        incoming().userId == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(favId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // Follows
+    match /follows/{followId} {
+      allow get: if isValidId(followId) && isSignedIn();
+      allow list: if isSignedIn() && existing().followerId == request.auth.uid;
+      allow create: if isValidId(followId) && isSignedIn() && isValidFollow(incoming()) &&
+        incoming().followerId == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(followId) && isSignedIn() && existing().followerId == request.auth.uid;
+    }
+
+    // Direct Messages
+    match /messages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (request.auth.uid in existing().participants || isAdmin());
+      allow list: if isSignedIn() && (request.auth.uid in existing().participants || isAdmin());
+      allow create: if isValidId(messageId) && isSignedIn() && isValidMessage(incoming()) &&
+        incoming().senderId == request.auth.uid &&
+        incoming().senderId in incoming().participants &&
+        incoming().recipientId in incoming().participants &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(notificationId) && isSignedIn() && isValidNotification(incoming()) &&
+        (isAdmin() || (isAnyAdmin() && incoming().type == 'moderation') || (isNotBanned() && incoming().type == 'reply') || incoming().userId == request.auth.uid) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId) && isSignedIn() && isValidNotification(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['read']))
+        );
+      allow delete: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Legal / Abuse / DMCA Reports
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().reporterId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId) && isSignedIn() && isValidReport(incoming()) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin() && isValidReport(incoming()) &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // File Scan & SHA-256 Quarantine Records
+    match /fileScans/{scanId} {
+      allow get: if isValidId(scanId) && isSignedIn() && (existing().uploaderId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uploaderId == request.auth.uid || isAdmin());
+      allow create: if isValidId(scanId) && isSignedIn() && isValidFileScan(incoming()) &&
+        incoming().uploaderId == request.auth.uid &&
+        incoming().scanStatus in ['pending_manual_review', 'blocked_extension'] &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(scanId) && isAdmin() && isValidFileScan(incoming()) &&
+        incoming().uploaderId == existing().uploaderId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(scanId) && isAdmin();
+    }
+
+    // Admin Audit Logs
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAnyAdmin();
+      allow list: if isAnyAdmin();
+      allow create: if isValidId(logId) && isAnyAdmin() && isValidAuditLog(incoming()) &&
+        incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Owner-isolated payment & payout methods (card brand + last4 only, or public crypto address)
+    match /paymentMethods/{methodId} {
+      allow get: if isValidId(methodId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(methodId) && isSignedIn() && isValidPaymentMethod(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(methodId) && isSignedIn() && isValidPaymentMethod(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().type == existing().type &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(methodId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Opt-in public crypto receiving addresses for sellers (never card info or PII)
+    match /sellerPayouts/{sellerId} {
+      allow get: if isValidId(sellerId);
+      allow list: if true;
+      allow create, update: if isValidId(sellerId) && isOwner(sellerId) && isValidSellerPublicPayout(incoming()) &&
+        incoming().sellerId == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(sellerId) && (isOwner(sellerId) || isAdmin());
+    }
+
+    // PII-free seller sales & payout split ledger
+    match /sellerSales/{saleId} {
+      allow get: if isValidId(saleId) && isSignedIn() && (existing().sellerId == request.auth.uid || existing().buyerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().sellerId == request.auth.uid || existing().buyerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(saleId) && isSignedIn() && isValidSellerSale(incoming()) &&
+        incoming().buyerId == request.auth.uid &&
+        incoming().status in ['pending_payment_provider', 'completed_free'] &&
+        incoming().createdAt == request.time;
+      allow update, delete: if isValidId(saleId) && isAdmin();
+    }
+
+    // Public immutable in-forum NFT gifts (free only during 1-week launch promo ending 2026-12-29T13:09:11Z)
+    match /nftGifts/{giftTxId} {
+      allow get: if isValidId(giftTxId);
+      allow list: if true;
+      allow create: if isValidId(giftTxId) && isSignedIn() && isValidNftGift(incoming()) &&
+        incoming().senderId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (
+          (incoming().isFreePromo == true && incoming().pricePaid == 0 && isLaunchFreeNftId(incoming().giftId) && request.time < timestamp.value(1798549751000)) ||
+          (incoming().isFreePromo == false && incoming().pricePaid > 0 && isAdmin())
+        ) &&
+        (
+          incoming().senderId != incoming().recipientId ||
+          giftTxId == 'claim_' + request.auth.uid + '_' + incoming().giftId
+        );
+      allow update: if false;
+      allow delete: if isValidId(giftTxId) && isAdmin();
+    }
+
+    // User-submitted custom NFTs (moderation required before public display)
+    match /customNfts/{nftId} {
+      allow get: if isValidId(nftId) && (existing().status == 'approved' || (isSignedIn() && existing().creatorId == request.auth.uid) || isAdmin());
+      allow list: if existing().status == 'approved' || (isSignedIn() && existing().creatorId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(nftId) && isSignedIn() && isNotBanned() && isValidCustomNft(incoming()) &&
+        incoming().creatorId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().adminNote == '' &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(nftId) && isSignedIn() && isValidCustomNft(incoming()) &&
+        incoming().creatorId == existing().creatorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().creatorId == request.auth.uid && existing().status != 'approved' && incoming().status == 'pending' && incoming().adminNote == existing().adminNote)
+        );
+      allow delete: if isValidId(nftId) && (isAdmin() || (isSignedIn() && existing().creatorId == request.auth.uid));
+    }
+
+    // Community jokes inside the forum
+    match /jokes/{jokeId} {
+      allow get: if isValidId(jokeId);
+      allow list: if true;
+      allow create: if isValidId(jokeId) && isSignedIn() && isNotBanned() && isValidJoke(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().likesCount == 0 &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(jokeId) && isSignedIn() && isValidJoke(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount']) && incoming().likesCount == existing().likesCount + 1)
+        );
+      allow delete: if isValidId(jokeId) && (isAdmin() || (isSignedIn() && existing().authorId == request.auth.uid));
+    }
+
+    // Services marketplace listings (moderated by services_admin)
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (existing().status == 'active' || (isSignedIn() && existing().sellerId == request.auth.uid) || isServicesAdmin());
+      allow list: if existing().status == 'active' || (isSignedIn() && existing().sellerId == request.auth.uid) || isServicesAdmin();
+      allow create: if isValidId(serviceId) && isSignedIn() && isNotBanned() && isValidServiceListing(incoming()) &&
+        incoming().sellerId == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(serviceId) && isSignedIn() && isValidServiceListing(incoming()) &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isServicesAdmin() ||
+          (existing().sellerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'description', 'priceType', 'price', 'deliveryDays', 'contactNote', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(serviceId) && (isServicesAdmin() || (isSignedIn() && existing().sellerId == request.auth.uid));
+    }
+
+    // Service order requests with escrow workflow (scoped to buyer, seller, and services_admin)
+    match /serviceOrders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid || isServicesAdmin());
+      allow list: if isSignedIn() && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid || isServicesAdmin());
+      allow create: if isValidId(orderId) && isSignedIn() && isNotBanned() && isValidServiceOrder(incoming()) &&
+        incoming().buyerId == request.auth.uid &&
+        incoming().status == 'requested' &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) && isSignedIn() && isValidServiceOrder(incoming()) &&
+        incoming().buyerId == existing().buyerId &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isServicesAdmin() ||
+          (existing().sellerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'disputeReason', 'updatedAt']) && incoming().status in ['accepted', 'in_progress', 'in_review', 'disputed', 'cancelled']) ||
+          (existing().buyerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'disputeReason', 'updatedAt']) && incoming().status in ['completed', 'disputed', 'cancelled'])
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Real-time global public chat (moderated by chat_admin)
+    match /globalChat/{messageId} {
+      allow get: if isValidId(messageId);
+      allow list: if true;
+      allow create: if isValidId(messageId) && isSignedIn() && isNotBanned() && isValidGlobalChatMessage(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(messageId) && (isChatAdmin() || (isSignedIn() && existing().authorId == request.auth.uid));
+    }
+
+    // Developer-published sandboxed web games
+    match /games/{gameId} {
+      allow get: if isValidId(gameId);
+      allow list: if true;
+      allow create: if isValidId(gameId) && isSignedIn() && isNotBanned() && isValidGameListing(incoming()) &&
+        incoming().creatorId == request.auth.uid &&
+        incoming().playsCount == 0 &&
+        incoming().likesCount == 0 &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(gameId) && isSignedIn() && isValidGameListing(incoming()) &&
+        incoming().creatorId == existing().creatorId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (existing().creatorId == request.auth.uid && incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'genre', 'description', 'gameUrl', 'controlsHint', 'accentHex', 'updatedAt'])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['playsCount']) && incoming().playsCount == existing().playsCount + 1) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount']) && incoming().likesCount == existing().likesCount + 1)
+        );
+      allow delete: if isValidId(gameId) && (isAdmin() || (isSignedIn() && existing().creatorId == request.auth.uid));
+    }
+
+    // Comments on developer-published games
+    match /gameComments/{commentId} {
+      allow get: if isValidId(commentId);
+      allow list: if true;
+      allow create: if isValidId(commentId) && isSignedIn() && isNotBanned() && isValidGameComment(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(commentId) && (isAdmin() || (isSignedIn() && existing().authorId == request.auth.uid));
+    }
+
+    // Immutable moderation warning strikes (auto-ban at 3 warnings)
+    match /moderationWarnings/{warningId} {
+      allow get: if isValidId(warningId) && isSignedIn() && (isAnyAdmin() || existing().targetUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAnyAdmin() || existing().targetUid == request.auth.uid);
+      allow create: if isValidId(warningId) && isSignedIn() && isValidModerationWarning(incoming()) &&
+        incoming().issuedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (
+          (incoming().scope == 'sales' && isSalesAdmin()) ||
+          (incoming().scope == 'services' && isServicesAdmin()) ||
+          (incoming().scope == 'chat' && isChatAdmin())
+        );
+      allow update: if false;
+      allow delete: if isValidId(warningId) && isRootOwner();
+    }
+
+    // Owner-isolated saved forum bookmarks
+    match /forumBookmarks/{bookmarkId} {
+      allow get: if isValidId(bookmarkId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(bookmarkId) && isSignedIn() && isValidForumBookmark(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        bookmarkId == request.auth.uid + '_' + incoming().topicId &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(bookmarkId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // Public reactions on forum topics and replies
+    match /forumReactions/{reactionId} {
+      allow get: if isValidId(reactionId);
+      allow list: if true;
+      allow create: if isValidId(reactionId) && isSignedIn() && isNotBanned() && isValidForumReaction(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        reactionId == request.auth.uid + '_' + incoming().targetId + '_' + incoming().kind &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(reactionId) && isSignedIn() && (existing().userId == request.auth.uid || isChatAdmin());
+    }
+
+    // Owner-isolated forum poll vote receipts
+    match /forumPollVotes/{voteId} {
+      allow get: if isValidId(voteId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(voteId) && isSignedIn() && isNotBanned() && isValidForumPollVote(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        voteId == request.auth.uid + '_' + incoming().topicId &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Seasonal high-score leaderboard records for mini-games
+    match /gameScores/{scoreId} {
+      allow get: if isValidId(scoreId);
+      allow list: if true;
+      allow create: if isValidId(scoreId) && isSignedIn() && isNotBanned() && isValidGameScore(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(scoreId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+    }
+
+    // Secondary NFT marketplace listings and timed auctions
+    match /nftMarketListings/{listingId} {
+      allow get: if isValidId(listingId);
+      allow list: if true;
+      allow create: if isValidId(listingId) && isSignedIn() && isNotBanned() && isValidNftMarketListing(incoming()) &&
+        incoming().sellerId == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().highestBid == 0 &&
+        incoming().highestBidderId == '' &&
+        incoming().bidCount == 0 &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(listingId) && isSignedIn() && isNotBanned() && isValidNftMarketListing(incoming()) &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().giftTxId == existing().giftTxId &&
+        incoming().giftId == existing().giftId &&
+        incoming().saleType == existing().saleType &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().sellerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) && incoming().status in ['cancelled', 'sold']) ||
+          (existing().status == 'active' && existing().saleType == 'auction' && existing().sellerId != request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['highestBid', 'highestBidderId', 'highestBidderName', 'bidCount', 'updatedAt']) &&
+            incoming().highestBidderId == request.auth.uid &&
+            incoming().highestBid > existing().highestBid &&
+            incoming().highestBid >= existing().price &&
+            incoming().bidCount == existing().bidCount + 1) ||
+          (existing().status == 'active' && existing().saleType == 'fixed' && existing().sellerId != request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'highestBidderId', 'highestBidderName', 'updatedAt']) &&
+            incoming().status == 'sold' &&
+            incoming().highestBidderId == request.auth.uid)
+        );
+      allow delete: if isValidId(listingId) && (isAdmin() || (isSignedIn() && existing().sellerId == request.auth.uid));
+    }
+
+    // Verified client reviews for service deals
+    match /serviceReviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if true;
+      allow create: if isValidId(reviewId) && isSignedIn() && isNotBanned() && isValidServiceReview(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(reviewId) && (isServicesAdmin() || (isSignedIn() && existing().authorId == request.auth.uid));
+    }
+
+    // Curated software collections & wishlists
+    match /softwareCollections/{collectionId} {
+      allow get: if isValidId(collectionId) && (existing().isPublic == true || (isSignedIn() && existing().userId == request.auth.uid) || isAdmin());
+      allow list: if existing().isPublic == true || (isSignedIn() && existing().userId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(collectionId) && isSignedIn() && isNotBanned() && isValidSoftwareCollection(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(collectionId) && isSignedIn() && isValidSoftwareCollection(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(collectionId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+    }
+
+    // Seller discount promo codes
+    match /promoCodes/{codeId} {
+      allow get: if isValidId(codeId);
+      allow list: if true;
+      allow create: if isValidId(codeId) && isSignedIn() && isNotBanned() && isValidPromoCode(incoming()) &&
+        incoming().sellerId == request.auth.uid &&
+        incoming().usedCount == 0 &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(codeId) && isSignedIn() && isValidPromoCode(incoming()) &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().code == existing().code &&
+        incoming().createdAt == existing().createdAt && (
+          isSalesAdmin() ||
+          (existing().sellerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'maxUses', 'expiresAt'])) ||
+          (isNotBanned() && incoming().diff(existing()).affectedKeys().hasOnly(['usedCount']) && incoming().usedCount == existing().usedCount + 1)
+        );
+      allow delete: if isValidId(codeId) && (isSalesAdmin() || (isSignedIn() && existing().sellerId == request.auth.uid));
+    }
+
+    // Discounted software bundles
+    match /softwareBundles/{bundleId} {
+      allow get: if isValidId(bundleId);
+      allow list: if true;
+      allow create: if isValidId(bundleId) && isSignedIn() && isNotBanned() && isValidSoftwareBundle(incoming()) &&
+        incoming().sellerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(bundleId) && isSignedIn() && isValidSoftwareBundle(incoming()) &&
+        (isSalesAdmin() || existing().sellerId == request.auth.uid) &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(bundleId) && (isSalesAdmin() || (isSignedIn() && existing().sellerId == request.auth.uid));
+    }
+
+    // Developer teams / studios
+    match /teams/{teamId} {
+      allow get: if isValidId(teamId);
+      allow list: if true;
+      allow create: if isValidId(teamId) && isSignedIn() && isNotBanned() && isValidDeveloperTeam(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        request.auth.uid in incoming().memberIds &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(teamId) && isSignedIn() && isNotBanned() && isValidDeveloperTeam(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          existing().ownerId == request.auth.uid ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'updatedAt'])
+        );
+      allow delete: if isValidId(teamId) && (isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid));
+    }
+
+    // Public roadmap ideas and voting
+    match /roadmapIdeas/{ideaId} {
+      allow get: if isValidId(ideaId);
+      allow list: if true;
+      allow create: if isValidId(ideaId) && isSignedIn() && isNotBanned() && isValidRoadmapIdea(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().status == 'planned' &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(ideaId) && isSignedIn() && isNotBanned() && isValidRoadmapIdea(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['votesCount', 'voterIds', 'updatedAt'])
+        );
+      allow delete: if isValidId(ideaId) && (isAdmin() || (isSignedIn() && existing().authorId == request.auth.uid));
+    }
+
+    // NFT 3-to-1 rarity upgrade craft history
+    match /nftCraftLogs/{logId} {
+      allow get: if isValidId(logId);
+      allow list: if true;
+      allow create: if isValidId(logId) && isSignedIn() && isNotBanned() && isValidNftCraftLog(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // Timed developer hackathons & submissions
+    match /hackathons/{hackathonId} {
+      allow get: if isValidId(hackathonId);
+      allow list: if true;
+      allow create: if isValidId(hackathonId) && isSignedIn() && isNotBanned() && isValidHackathonEvent(incoming()) &&
+        incoming().creatorId == request.auth.uid &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(hackathonId) && isSignedIn() && isNotBanned() && isValidHackathonEvent(incoming()) &&
+        incoming().creatorId == existing().creatorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          existing().creatorId == request.auth.uid ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['submissions', 'updatedAt'])
+        );
+      allow delete: if isValidId(hackathonId) && (isAdmin() || (isSignedIn() && existing().creatorId == request.auth.uid));
+    }
+
+    // Open bounties & tasks board
+    match /bounties/{bountyId} {
+      allow get: if isValidId(bountyId);
+      allow list: if true;
+      allow create: if isValidId(bountyId) && isSignedIn() && isNotBanned() && isValidBountyTask(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(bountyId) && isSignedIn() && isNotBanned() && isValidBountyTask(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isServicesAdmin() ||
+          existing().authorId == request.auth.uid ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['applications', 'updatedAt'])
+        );
+      allow delete: if isValidId(bountyId) && (isServicesAdmin() || (isSignedIn() && existing().authorId == request.auth.uid));
+    }
+
+    // Structured software release notes
+    match /softwareChangelogs/{entryId} {
+      allow get: if isValidId(entryId);
+      allow list: if true;
+      allow create: if isValidId(entryId) && isSignedIn() && isNotBanned() && isValidSoftwareChangelog(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(entryId) && (isAdmin() || (isSignedIn() && existing().authorId == request.auth.uid));
+    }
+
+    // Reusable community code snippets & live sandbox
+    match /codeSnippets/{snippetId} {
+      allow get: if isValidId(snippetId);
+      allow list: if true;
+      allow create: if isValidId(snippetId) && isSignedIn() && isNotBanned() && isValidCodeSnippet(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(snippetId) && isSignedIn() && isNotBanned() && isValidCodeSnippet(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          existing().authorId == request.auth.uid ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'likedBy'])
+        );
+      allow delete: if isValidId(snippetId) && (isAdmin() || (isSignedIn() && existing().authorId == request.auth.uid));
+    }
+  }
+}

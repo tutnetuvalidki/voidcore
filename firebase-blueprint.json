@@ -1,0 +1,865 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "Admin Marker",
+      "description": "Marks a Firebase Auth UID as a scoped or full platform administrator.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "scopes": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "UserPrivate": {
+      "title": "Private User Account",
+      "description": "Private PII and preferences accessible only to the owner or an administrator.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "acceptedTerms": { "type": "boolean" },
+        "acceptedPrivacy": { "type": "boolean" },
+        "ageConfirmed": { "type": "boolean" },
+        "showCountry": { "type": "boolean" },
+        "allowDirectMessages": { "type": "boolean" },
+        "blockedUserIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "username", "acceptedTerms", "acceptedPrivacy", "ageConfirmed", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "Public Developer Profile",
+      "description": "Non-PII public profile displayed in marketplace, developers directory, and community.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "bio": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "avatarUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "country": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "website": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "role": { "type": "string", "enum": ["member", "verified_developer", "seller", "moderator", "admin"] },
+        "reputation": { "type": "number" },
+        "followersCount": { "type": "number" },
+        "softwareCount": { "type": "number" },
+        "publicationsCount": { "type": "number" },
+        "isBanned": { "type": "boolean" },
+        "warningsCount": { "type": "number" },
+        "banReason": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "shelfNftIds": { "type": "array" },
+        "avatarFrame": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "bannerTheme": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "statusText": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "referralCode": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "referredBy": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "showroomLighting": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "showroomPodium": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "showroomMood": { "type": "string", "minLength": 0, "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "displayName", "role", "reputation", "followersCount", "softwareCount", "publicationsCount", "isBanned", "createdAt", "updatedAt"]
+    },
+    "SoftwareProduct": {
+      "title": "Software Product",
+      "description": "A software package, utility, plugin, or source code listing on the VOIDCORE marketplace.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 120, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "shortDescription": { "type": "string", "minLength": 10, "maxLength": 220 },
+        "description": { "type": "string", "minLength": 20, "maxLength": 6000 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "platforms": { "type": "array" },
+        "systemRequirements": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "price": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "license": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "changelog": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "installInstructions": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "usageRules": { "type": "string", "minLength": 0, "maxLength": 1500 },
+        "coverUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "downloadUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "sha256": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "scanStatus": { "type": "string", "enum": ["pending_review", "verified_clean", "quarantined", "unverified"] },
+        "status": { "type": "string", "enum": ["pending", "published", "rejected", "archived"] },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "ratingAvg": { "type": "number" },
+        "ratingCount": { "type": "number" },
+        "viewsCount": { "type": "number" },
+        "downloadsCount": { "type": "number" },
+        "tags": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "slug", "category", "shortDescription", "description", "version", "platforms", "price", "currency", "license", "scanStatus", "status", "sellerId", "sellerName", "ratingAvg", "ratingCount", "viewsCount", "downloadsCount", "tags", "createdAt", "updatedAt"]
+    },
+    "SoftwareReview": {
+      "title": "Software Review",
+      "description": "User rating and review for a software listing.",
+      "type": "object",
+      "properties": {
+        "softwareId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 4, "maxLength": 1500 },
+        "verifiedPurchase": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["softwareId", "authorId", "authorName", "rating", "comment", "verifiedPurchase", "createdAt"]
+    },
+    "Publication": {
+      "title": "Publication",
+      "description": "Articles, dev logs, tutorials, source code posts, showcases, and update announcements.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "type": { "type": "string", "enum": ["Software Release", "Development Log", "Tutorial", "Source Code", "Project Showcase", "Technical Article", "Update Announcement"] },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "excerpt": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "content": { "type": "string", "minLength": 10, "maxLength": 12000 },
+        "codeBlock": { "type": "string", "minLength": 0, "maxLength": 6000 },
+        "externalUrl": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "coverUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "tags": { "type": "array" },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "likesCount": { "type": "number" },
+        "viewsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "type", "category", "content", "tags", "status", "authorId", "authorName", "likesCount", "viewsCount", "createdAt", "updatedAt"]
+    },
+    "Discussion": {
+      "title": "Discussion Topic",
+      "description": "Community forum thread with optional tags, lock state, best answer, and poll.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 4, "maxLength": 160 },
+        "section": { "type": "string", "enum": ["General Discussion", "Programming", "Software Development", "Cybersecurity", "Open Source", "Project Showcase", "Help & Support", "Announcements"] },
+        "body": { "type": "string", "minLength": 10, "maxLength": 8000 },
+        "pinned": { "type": "boolean" },
+        "locked": { "type": "boolean" },
+        "tags": { "type": "array" },
+        "solvedReplyId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "poll": { "type": "object" },
+        "imageUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "repliesCount": { "type": "number" },
+        "likesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "section", "body", "pinned", "authorId", "authorName", "repliesCount", "likesCount", "createdAt", "updatedAt"]
+    },
+    "DiscussionReply": {
+      "title": "Discussion Reply",
+      "description": "Reply within a community discussion thread with optional nesting and image attachment.",
+      "type": "object",
+      "properties": {
+        "discussionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 4000 },
+        "quotedAuthor": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "quotedText": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "parentId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "imageUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "likesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["discussionId", "authorId", "authorName", "body", "createdAt"]
+    },
+    "ForumBookmark": {
+      "title": "Forum Bookmark",
+      "description": "Owner-isolated saved forum discussion bookmark.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "topicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "topicId", "createdAt"]
+    },
+    "ForumReaction": {
+      "title": "Forum Reaction",
+      "description": "Public reaction badge attached by a member to a forum topic or reply.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "topicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["like", "fire", "idea", "gem"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "topicId", "targetId", "kind", "createdAt"]
+    },
+    "ForumPollVote": {
+      "title": "Forum Poll Vote",
+      "description": "Owner-isolated vote receipt preventing duplicate votes in a topic poll.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "topicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "optionId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "topicId", "optionId", "createdAt"]
+    },
+    "CartItem": {
+      "title": "Cart Item",
+      "description": "Software item saved in a user shopping cart.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "softwareId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "price": { "type": "number" },
+        "license": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "softwareId", "title", "price", "license", "sellerId", "sellerName", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Purchase record in honest test mode or verified gateway mode.",
+      "type": "object",
+      "properties": {
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerEmail": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "itemIds": { "type": "array" },
+        "itemTitles": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "platformFee": { "type": "number" },
+        "total": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "paymentMode": { "type": "string", "enum": ["test_unconfigured", "free_license"] },
+        "paymentMethodType": { "type": "string", "enum": ["card", "crypto", "none"] },
+        "paymentMethodLabel": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending_payment_provider", "completed_free", "refund_requested", "refunded"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["buyerId", "buyerEmail", "itemIds", "itemTitles", "subtotal", "platformFee", "total", "currency", "paymentMode", "status", "createdAt", "updatedAt"]
+    },
+    "PaymentMethod": {
+      "title": "Payment & Payout Method",
+      "description": "Owner-isolated card reference (brand + last4 only) or public crypto wallet address. Never stores full card numbers, CVV, expiry, seed phrases, or private keys.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["card", "crypto"] },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "usage": { "type": "string", "enum": ["buy", "payout", "both"] },
+        "isDefaultBuy": { "type": "boolean" },
+        "isDefaultPayout": { "type": "boolean" },
+        "cardBrand": { "type": "string", "enum": ["Visa", "Mastercard", "Amex", "Mir", "UnionPay", "Other"] },
+        "cardHolder": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "cardLast4": { "type": "string", "minLength": 4, "maxLength": 4, "pattern": "^[0-9]{4}$" },
+        "cryptoNetwork": { "type": "string", "enum": ["USDT_TRC20", "ETH_ERC20", "USDT_BEP20", "BTC", "SOL", "TON"] },
+        "walletAddress": { "type": "string", "minLength": 20, "maxLength": 120 },
+        "isPublicForCheckout": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "label", "usage", "isDefaultBuy", "isDefaultPayout", "createdAt", "updatedAt"]
+    },
+    "SellerPublicPayout": {
+      "title": "Public Seller Crypto Receiving Address",
+      "description": "Opt-in public crypto receiving address for buyers at checkout. Never stores card details or PII.",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cryptoNetwork": { "type": "string", "enum": ["USDT_TRC20", "ETH_ERC20", "USDT_BEP20", "BTC", "SOL", "TON"] },
+        "walletAddress": { "type": "string", "minLength": 20, "maxLength": 120 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sellerId", "cryptoNetwork", "walletAddress", "label", "updatedAt"]
+    },
+    "SellerSale": {
+      "title": "Seller Sale Record",
+      "description": "PII-free sales and payout split ledger visible only to the seller, buyer, and admins.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "softwareId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "softwareTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "grossAmount": { "type": "number" },
+        "platformFee": { "type": "number" },
+        "sellerNet": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "payoutTargetType": { "type": "string", "enum": ["card", "crypto", "unassigned"] },
+        "payoutTargetLabel": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending_payment_provider", "completed_free", "refund_requested", "refunded"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "buyerId", "sellerId", "softwareId", "softwareTitle", "grossAmount", "platformFee", "sellerNet", "currency", "payoutTargetType", "payoutTargetLabel", "status", "createdAt"]
+    },
+    "NftGift": {
+      "title": "Forum NFT Gift",
+      "description": "Immutable in-forum collectible NFT gift claimed or gifted to a member. Free only during the 1-week launch promo ending 2026-12-29T13:09:11.000Z.",
+      "type": "object",
+      "properties": {
+        "giftId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "giftName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "rarity": { "type": "string", "enum": ["Common", "Rare", "Epic", "Legendary", "Mythic"] },
+        "editionNumber": { "type": "number" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "discussionId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "replyId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "message": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "isFreePromo": { "type": "boolean" },
+        "pricePaid": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["giftId", "giftName", "rarity", "editionNumber", "senderId", "senderName", "recipientId", "recipientName", "discussionId", "replyId", "message", "isFreePromo", "pricePaid", "currency", "createdAt"]
+    },
+    "CustomNft": {
+      "title": "Custom User NFT Submission",
+      "description": "User-designed collectible NFT submitted for administrator moderation before appearing publicly.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "description": { "type": "string", "minLength": 6, "maxLength": 400 },
+        "theme": { "type": "string", "enum": ["Voidcore", "Chess", "Software", "Minecraft", "Other", "Community"] },
+        "rarity": { "type": "string", "enum": ["Common", "Rare", "Epic", "Legendary", "Mythic"] },
+        "iconKey": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "accentHex": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "maxSupply": { "type": "number" },
+        "price": { "type": "number" },
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "description", "theme", "rarity", "iconKey", "accentHex", "maxSupply", "price", "creatorId", "creatorName", "status", "adminNote", "createdAt", "updatedAt"]
+    },
+    "Joke": {
+      "title": "Community Joke",
+      "description": "Clean developer, chess, or gaming humor post inside the community forum.",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "enum": ["Programming", "Chess", "Minecraft", "Dev Life"] },
+        "text": { "type": "string", "minLength": 8, "maxLength": 600 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "likesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "text", "authorId", "authorName", "likesCount", "createdAt"]
+    },
+    "ServiceListing": {
+      "title": "Service Listing",
+      "description": "Freelance engineering, security audit, Minecraft server, chess coaching, or design service offered on VOIDCORE.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 4, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["Software Development", "Security Audit", "Minecraft & Servers", "Chess Coaching & Bots", "UI/UX Design", "DevOps & Hosting", "Code Review", "Consulting"] },
+        "description": { "type": "string", "minLength": 15, "maxLength": 2000 },
+        "priceType": { "type": "string", "enum": ["fixed", "hourly", "starting"] },
+        "price": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "deliveryDays": { "type": "number" },
+        "contactNote": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["active", "paused"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "description", "priceType", "price", "currency", "deliveryDays", "contactNote", "sellerId", "sellerName", "status", "createdAt", "updatedAt"]
+    },
+    "ServiceOrder": {
+      "title": "Service Order Request",
+      "description": "Service booking request scoped strictly to the buyer, seller, and administrators.",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serviceTitle": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "price": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "requirements": { "type": "string", "minLength": 4, "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["requested", "accepted", "in_progress", "in_review", "completed", "disputed", "cancelled"] },
+        "disputeReason": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "serviceTitle", "buyerId", "buyerName", "sellerId", "sellerName", "price", "currency", "requirements", "status", "createdAt", "updatedAt"]
+    },
+    "Favorite": {
+      "title": "Favorite",
+      "description": "Bookmarked marketplace software item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "softwareId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "softwareId", "createdAt"]
+    },
+    "Follow": {
+      "title": "Follow",
+      "description": "User follow relationship.",
+      "type": "object",
+      "properties": {
+        "followerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followerId", "targetId", "createdAt"]
+    },
+    "DirectMessage": {
+      "title": "Direct Message",
+      "description": "Private message between two users.",
+      "type": "object",
+      "properties": {
+        "threadId": { "type": "string", "minLength": 3, "maxLength": 260 },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "participants": { "type": "array" },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["threadId", "senderId", "senderName", "recipientId", "recipientName", "participants", "body", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification scoped strictly to a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["purchase", "sale", "message", "reply", "review", "follow", "update", "moderation", "order", "bid", "reward", "referral", "team"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "linkPage": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "title", "message", "read", "createdAt"]
+    },
+    "Report": {
+      "title": "Abuse or IP Report",
+      "description": "Legal, abuse, malware, or DMCA copyright complaint.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["software", "publication", "discussion", "user", "copyright_dmca"] },
+        "targetRef": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "details": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "evidenceUrl": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "status": { "type": "string", "enum": ["open", "in_review", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetType", "targetRef", "category", "details", "status", "createdAt", "updatedAt"]
+    },
+    "FileScan": {
+      "title": "File Scan Record",
+      "description": "Uploaded file SHA-256 hash and inspection record awaiting review.",
+      "type": "object",
+      "properties": {
+        "uploaderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "softwareId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "extension": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sizeBytes": { "type": "number" },
+        "sha256": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "scanStatus": { "type": "string", "enum": ["pending_manual_review", "blocked_extension", "verified_clean", "rejected"] },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uploaderId", "fileName", "extension", "mimeType", "sizeBytes", "sha256", "scanStatus", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "Admin Audit Log",
+      "description": "Immutable record of administrative and moderation actions.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "target": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "note": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorEmail", "action", "target", "createdAt"]
+    },
+    "GlobalChatMessage": {
+      "title": "Global Public Chat Message",
+      "description": "Real-time community chat message synced via Firestore onSnapshot.",
+      "type": "object",
+      "properties": {
+        "room": { "type": "string", "enum": ["General", "Games", "Chess & MC", "Dev Help"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "replyToAuthor": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "replyToExcerpt": { "type": "string", "minLength": 0, "maxLength": 140 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["room", "authorId", "authorName", "body", "replyToAuthor", "replyToExcerpt", "createdAt"]
+    },
+    "GameListing": {
+      "title": "Developer-Published Game",
+      "description": "Interactive HTTPS web game embedded in a sandboxed iframe to engage players and boost developer activity.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "genre": { "type": "string", "enum": ["Arcade", "Puzzle", "Strategy", "Chess", "Action", "Multiplayer", "Simulation", "Other"] },
+        "description": { "type": "string", "minLength": 10, "maxLength": 600 },
+        "gameUrl": { "type": "string", "minLength": 10, "maxLength": 500 },
+        "controlsHint": { "type": "string", "minLength": 0, "maxLength": 140 },
+        "accentHex": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "playsCount": { "type": "number" },
+        "likesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "genre", "description", "gameUrl", "controlsHint", "accentHex", "creatorId", "creatorName", "playsCount", "likesCount", "createdAt", "updatedAt"]
+    },
+    "GameComment": {
+      "title": "Game Comment",
+      "description": "Player comment or feedback on a developer-published game.",
+      "type": "object",
+      "properties": {
+        "gameId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gameId", "authorId", "authorName", "body", "createdAt"]
+    },
+    "ModerationWarning": {
+      "title": "Moderation Warning",
+      "description": "Immutable warning strike issued by a scoped admin (3 warnings trigger an automatic account ban).",
+      "type": "object",
+      "properties": {
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "scope": { "type": "string", "enum": ["sales", "services", "chat"] },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "contentType": { "type": "string", "enum": ["software", "service", "chat_message"] },
+        "contentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "contentExcerpt": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "contentDeleted": { "type": "boolean" },
+        "strikeNumber": { "type": "number" },
+        "triggeredBan": { "type": "boolean" },
+        "issuedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "issuedByEmail": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetUid", "targetName", "scope", "reason", "contentType", "contentId", "contentExcerpt", "contentDeleted", "strikeNumber", "triggeredBan", "issuedBy", "issuedByEmail", "createdAt"]
+    },
+    "GameScore": {
+      "title": "Arcade Game Score",
+      "description": "Seasonal high-score record for built-in VOIDCORE mini-games.",
+      "type": "object",
+      "properties": {
+        "gameId": { "type": "string", "enum": ["snake", "reflex", "memory"] },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "score": { "type": "number" },
+        "seasonKey": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gameId", "userId", "userName", "score", "seasonKey", "createdAt"]
+    },
+    "NftMarketListing": {
+      "title": "NFT Secondary Market Listing",
+      "description": "Peer-to-peer fixed-price resale or timed auction for an owned NFT collectible.",
+      "type": "object",
+      "properties": {
+        "giftTxId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "giftId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "giftName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "rarity": { "type": "string", "enum": ["Common", "Rare", "Epic", "Legendary", "Mythic"] },
+        "editionNumber": { "type": "number" },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "saleType": { "type": "string", "enum": ["fixed", "auction"] },
+        "price": { "type": "number" },
+        "highestBid": { "type": "number" },
+        "highestBidderId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "highestBidderName": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "bidCount": { "type": "number" },
+        "endsAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["active", "sold", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["giftTxId", "giftId", "giftName", "rarity", "editionNumber", "sellerId", "sellerName", "saleType", "price", "highestBid", "highestBidderId", "highestBidderName", "bidCount", "endsAt", "status", "createdAt", "updatedAt"]
+    },
+    "ServiceReview": {
+      "title": "Service Client Review",
+      "description": "Verified rating and review left by a client for a completed service.",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 4, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "orderId", "sellerId", "authorId", "authorName", "rating", "comment", "createdAt"]
+    },
+    "SoftwareCollection": {
+      "title": "Software Collection",
+      "description": "Curated software playlist or wishlist created by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "softwareIds": { "type": "array" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorName", "title", "description", "softwareIds", "isPublic", "createdAt", "updatedAt"]
+    },
+    "PromoCode": {
+      "title": "Seller Promo Code",
+      "description": "Percentage discount coupon created by a seller for their marketplace listings.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "discountPercent": { "type": "number" },
+        "maxUses": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "active": { "type": "boolean" },
+        "expiresAt": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "sellerId", "sellerName", "discountPercent", "maxUses", "usedCount", "active", "expiresAt", "createdAt"]
+    },
+    "SoftwareBundle": {
+      "title": "Software Bundle",
+      "description": "Discounted package combining two or more software products.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "softwareIds": { "type": "array" },
+        "discountPercent": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "sellerId", "sellerName", "softwareIds", "discountPercent", "createdAt"]
+    },
+    "DeveloperTeam": {
+      "title": "Developer Team / Studio",
+      "description": "Community team pooling developer reputation and arcade scores.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "tag": { "type": "string", "minLength": 2, "maxLength": 8 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "accentHex": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "memberIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "tag", "description", "accentHex", "ownerId", "ownerName", "memberIds", "createdAt", "updatedAt"]
+    },
+    "RoadmapIdea": {
+      "title": "Public Roadmap Idea",
+      "description": "Community feature suggestion with voting and admin status tracking.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 8, "maxLength": 800 },
+        "category": { "type": "string", "enum": ["core", "marketplace", "services", "games", "nft", "ui"] },
+        "status": { "type": "string", "enum": ["planned", "in_progress", "done"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "votesCount": { "type": "number" },
+        "voterIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "category", "status", "authorId", "authorName", "votesCount", "voterIds", "createdAt", "updatedAt"]
+    },
+    "NftCraftLog": {
+      "title": "NFT Craft Log",
+      "description": "Immutable record of a 3-to-1 NFT rarity upgrade craft.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "sourceGiftIds": { "type": "array" },
+        "sourceRarity": { "type": "string", "enum": ["Common", "Rare", "Epic", "Legendary", "Mythic"] },
+        "resultGiftId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "resultGiftName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "resultRarity": { "type": "string", "enum": ["Common", "Rare", "Epic", "Legendary", "Mythic"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "sourceGiftIds", "sourceRarity", "resultGiftId", "resultGiftName", "resultRarity", "createdAt"]
+    },
+    "HackathonEvent": {
+      "title": "Hackathon Event",
+      "description": "Timed developer sprint with project submissions and community voting.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "theme": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "prizeBadge": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "rewardXp": { "type": "number" },
+        "endsAt": { "type": "string", "minLength": 8, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["upcoming", "active", "voting", "completed"] },
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "submissions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "theme", "prizeBadge", "rewardXp", "endsAt", "status", "creatorId", "creatorName", "submissions", "createdAt", "updatedAt"]
+    },
+    "BountyTask": {
+      "title": "Bounty Task",
+      "description": "Open task or bug bounty with USD and XP rewards.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 4, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 6, "maxLength": 1200 },
+        "category": { "type": "string", "enum": ["bugfix", "feature", "security", "design", "docs", "plugin"] },
+        "rewardUsd": { "type": "number" },
+        "rewardXp": { "type": "number" },
+        "status": { "type": "string", "enum": ["open", "in_progress", "completed"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "assigneeId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "assigneeName": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "applications": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "category", "rewardUsd", "rewardXp", "status", "authorId", "authorName", "assigneeId", "assigneeName", "applications", "createdAt", "updatedAt"]
+    },
+    "SoftwareChangelogEntry": {
+      "title": "Software Changelog Entry",
+      "description": "Structured version release note for a marketplace product.",
+      "type": "object",
+      "properties": {
+        "softwareId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "notes": { "type": "string", "minLength": 4, "maxLength": 1500 },
+        "changeType": { "type": "string", "enum": ["major", "feature", "fix", "security"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["softwareId", "version", "title", "notes", "changeType", "authorId", "authorName", "createdAt"]
+    },
+    "CodeSnippet": {
+      "title": "Code Snippet",
+      "description": "Reusable community code fragment with likes and live sandbox support.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "language": { "type": "string", "enum": ["typescript", "javascript", "python", "bash", "css", "html"] },
+        "code": { "type": "string", "minLength": 2, "maxLength": 8000 },
+        "tags": { "type": "array" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "likesCount": { "type": "number" },
+        "likedBy": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "language", "code", "tags", "authorId", "authorName", "likesCount", "likedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": { "schema": { "$ref": "#/entities/AdminMarker" }, "description": "Administrator role markers" },
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserPrivate" }, "description": "Private user account data and PII" },
+    "/publicProfiles/{userId}": { "schema": { "$ref": "#/entities/PublicProfile" }, "description": "Public developer profiles without PII" },
+    "/software/{softwareId}": { "schema": { "$ref": "#/entities/SoftwareProduct" }, "description": "Marketplace software catalog" },
+    "/software/{softwareId}/reviews/{reviewId}": { "schema": { "$ref": "#/entities/SoftwareReview" }, "description": "Software ratings and reviews" },
+    "/publications/{pubId}": { "schema": { "$ref": "#/entities/Publication" }, "description": "Articles, devlogs, tutorials, and source code posts" },
+    "/discussions/{topicId}": { "schema": { "$ref": "#/entities/Discussion" }, "description": "Community forum threads" },
+    "/discussions/{topicId}/replies/{replyId}": { "schema": { "$ref": "#/entities/DiscussionReply" }, "description": "Forum thread replies" },
+    "/cartItems/{itemId}": { "schema": { "$ref": "#/entities/CartItem" }, "description": "User shopping cart items" },
+    "/orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "Purchase orders and history" },
+    "/favorites/{favId}": { "schema": { "$ref": "#/entities/Favorite" }, "description": "User software favorites" },
+    "/follows/{followId}": { "schema": { "$ref": "#/entities/Follow" }, "description": "User follow relationships" },
+    "/messages/{messageId}": { "schema": { "$ref": "#/entities/DirectMessage" }, "description": "Private direct messages" },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User notifications" },
+    "/reports/{reportId}": { "schema": { "$ref": "#/entities/Report" }, "description": "Abuse, malware, and DMCA reports" },
+    "/fileScans/{scanId}": { "schema": { "$ref": "#/entities/FileScan" }, "description": "Uploaded file SHA-256 verification records" },
+    "/auditLogs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Administrative audit trail" },
+    "/paymentMethods/{methodId}": { "schema": { "$ref": "#/entities/PaymentMethod" }, "description": "Private owner-isolated card metadata (last4 only) and crypto wallet addresses" },
+    "/sellerPayouts/{sellerId}": { "schema": { "$ref": "#/entities/SellerPublicPayout" }, "description": "Opt-in public crypto receiving addresses for checkout" },
+    "/sellerSales/{saleId}": { "schema": { "$ref": "#/entities/SellerSale" }, "description": "PII-free seller sales and 92% payout ledger" },
+    "/nftGifts/{giftTxId}": { "schema": { "$ref": "#/entities/NftGift" }, "description": "Public immutable in-forum NFT gift records and 1-week free promo claims" },
+    "/customNfts/{nftId}": { "schema": { "$ref": "#/entities/CustomNft" }, "description": "User-submitted NFT collectibles pending or approved by admins" },
+    "/jokes/{jokeId}": { "schema": { "$ref": "#/entities/Joke" }, "description": "Community jokes inside the forum" },
+    "/services/{serviceId}": { "schema": { "$ref": "#/entities/ServiceListing" }, "description": "Services marketplace listings" },
+    "/serviceOrders/{orderId}": { "schema": { "$ref": "#/entities/ServiceOrder" }, "description": "Service requests scoped to buyer, seller, and admin" },
+    "/globalChat/{messageId}": { "schema": { "$ref": "#/entities/GlobalChatMessage" }, "description": "Real-time global community chat messages" },
+    "/games/{gameId}": { "schema": { "$ref": "#/entities/GameListing" }, "description": "Developer-published sandboxed web games" },
+    "/gameComments/{commentId}": { "schema": { "$ref": "#/entities/GameComment" }, "description": "Player feedback comments on games" },
+    "/moderationWarnings/{warningId}": { "schema": { "$ref": "#/entities/ModerationWarning" }, "description": "Immutable warning strikes issued by scoped admins (auto-ban at 3 strikes)" },
+    "/forumBookmarks/{bookmarkId}": { "schema": { "$ref": "#/entities/ForumBookmark" }, "description": "Owner-isolated saved forum discussion bookmarks" },
+    "/forumReactions/{reactionId}": { "schema": { "$ref": "#/entities/ForumReaction" }, "description": "Public emoji reactions on forum topics and replies" },
+    "/forumPollVotes/{voteId}": { "schema": { "$ref": "#/entities/ForumPollVote" }, "description": "Owner-isolated poll vote receipts preventing duplicate votes" },
+    "/gameScores/{scoreId}": { "schema": { "$ref": "#/entities/GameScore" }, "description": "Seasonal high-score leaderboard records for built-in mini-games" },
+    "/nftMarketListings/{listingId}": { "schema": { "$ref": "#/entities/NftMarketListing" }, "description": "Secondary NFT resale listings and timed auctions" },
+    "/serviceReviews/{reviewId}": { "schema": { "$ref": "#/entities/ServiceReview" }, "description": "Verified client reviews for completed service deals" },
+    "/softwareCollections/{collectionId}": { "schema": { "$ref": "#/entities/SoftwareCollection" }, "description": "Curated software playlists and wishlists" },
+    "/promoCodes/{codeId}": { "schema": { "$ref": "#/entities/PromoCode" }, "description": "Seller discount promo codes" },
+    "/softwareBundles/{bundleId}": { "schema": { "$ref": "#/entities/SoftwareBundle" }, "description": "Discounted software bundles" },
+    "/teams/{teamId}": { "schema": { "$ref": "#/entities/DeveloperTeam" }, "description": "Developer teams and studios" },
+    "/roadmapIdeas/{ideaId}": { "schema": { "$ref": "#/entities/RoadmapIdea" }, "description": "Public roadmap feature suggestions and votes" },
+    "/nftCraftLogs/{logId}": { "schema": { "$ref": "#/entities/NftCraftLog" }, "description": "NFT 3-to-1 rarity upgrade craft history" },
+    "/hackathons/{hackathonId}": { "schema": { "$ref": "#/entities/HackathonEvent" }, "description": "Timed developer hackathons and submissions" },
+    "/bounties/{bountyId}": { "schema": { "$ref": "#/entities/BountyTask" }, "description": "Open bounties and tasks board" },
+    "/softwareChangelogs/{entryId}": { "schema": { "$ref": "#/entities/SoftwareChangelogEntry" }, "description": "Structured software release notes" },
+    "/codeSnippets/{snippetId}": { "schema": { "$ref": "#/entities/CodeSnippet" }, "description": "Reusable community code snippets and sandbox entries" }
+  }
+}
